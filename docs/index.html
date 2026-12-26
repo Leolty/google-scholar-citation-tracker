@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Google Scholar Citation Tracker: watch your citations grow</title>
+<meta name="description" content="A Chrome extension that keeps your Google Scholar total on the toolbar and draws it growing, in ten styles from watercolor flowers to pixel art. Free and open source.">
+<link rel="canonical" href="https://leoii22.com/google-scholar-citation-tracker/">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://leoii22.com/google-scholar-citation-tracker/">
+<meta property="og:title" content="Watch your citations grow">
+<meta property="og:description" content="Your Google Scholar citations in ten styles, from watercolor flowers to pixel art. Try the real popup on the page.">
+<meta property="og:image" content="https://leoii22.com/google-scholar-citation-tracker/pictures/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="page/page.css">
+<noscript><style>.try, .strip, #styles, #yours, .note { display: none !important; }</style></noscript>
+<script src="page/chrome.js"></script>
+<script src="app/palette.js"></script>
+<script src="app/paint.js"></script>
+<script src="app/styles.js"></script>
+<script src="app/common.js"></script>
+<script src="app/stats.js"></script>
+<script src="app/chart.js"></script>
+<script src="page/page.js" defer></script>
+</head>
+<body>
+
+<header class="top">
+  <a class="name" href="#top"><img src="icon.png" width="28" height="28" alt="">Citation Tracker</a>
+  <a href="https://github.com/Leolty/google-scholar-citation-tracker">Source on GitHub</a>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <h1>Watch your citations grow.</h1>
+    <p>A Chrome extension that keeps your Google Scholar total on the toolbar, and draws how it got there. Ten styles, from watercolor flowers to pixel art.</p>
+    <p class="buy">
+      <a class="add" href="https://chromewebstore.google.com/detail/google-scholar-citation-t/mokndggbcedhfmjfjhjjoblbekaikepf">Add to Chrome</a>
+      <span>Free and open source.<br>No account, no tracking.</span>
+    </p>
+    <p class="try">Pick a style, and the page wears it</p>
+    <div class="strip" id="strip" role="group" aria-label="Style"></div>
+  </section>
+
+  <aside class="stage" aria-label="Live demo">
+    <div class="bar" aria-hidden="true"><i></i><span class="ext"><img src="icon.png" width="22" height="22" alt=""><b id="badge"></b></span></div>
+    <div class="popup" id="popup"><noscript><img src="pictures/garden.webp" width="380" alt="The popup in the Garden style: a row of watercolor flowers, each taller than the last."></noscript></div>
+    <p class="note" id="note" role="status"></p>
+  </aside>
+
+  <div class="rest">
+    <section id="styles">
+      <h2>Ten styles</h2>
+      <p class="say">Each is its own picture, made its own way. None of them hides the trend: cover the numbers, and you can still see where your citations are heading.</p>
+      <div class="cards" id="cards"></div>
+    </section>
+
+    <section id="yours">
+      <h2>Make it yours</h2>
+      <p class="say">Put in your own count and see what it would look like. The history behind it is made up, and nothing you type leaves this page.</p>
+      <form class="controls" id="controls" autocomplete="off">
+        <label class="row" for="count"><b>Your count</b><input id="count" type="text" inputmode="numeric" maxlength="9" value="1,284"></label>
+        <div class="row"><b id="story-name">Your story</b><div class="choice" id="stories" role="group" aria-labelledby="story-name"></div></div>
+        <div class="row"><b id="color-name">Color</b><div class="dots" id="colors" role="group" aria-labelledby="color-name"></div></div>
+        <div class="row"><b id="light-name">Light</b><div class="choice" id="light" role="group" aria-labelledby="light-name"><button type="button" data-dark="">Day</button><button type="button" data-dark="1">Night</button></div></div>
+      </form>
+    </section>
+  </div>
+</main>
+
+<section class="facts">
+  <h2>Good to know</h2>
+  <dl>
+    <div><dt>It answers the real question</dt><dd>Not just how many, but what’s new since you last looked, whether this month beats the one before, and roughly when you’ll reach the next round number.</dd></div>
+    <div><dt>You can go back in time</dt><dd>Point at any picture to see what your total was that day. Every entry is yours to edit, import and export.</dd></div>
+    <div><dt>It’s made for showing off</dt><dd>Save any style as a picture, ready to post when you pass a milestone.</dd></div>
+    <div><dt>Your data stays with you</dt><dd>Your profile ID, history and settings stay in Chrome on your computer. The extension only visits your public Scholar page, and Google Fonts if you pick a font other than your system’s.</dd></div>
+  </dl>
+</section>
+
+<section class="get" id="get">
+  <h2>Get it</h2>
+  <ol>
+    <li><p><a class="add" href="https://chromewebstore.google.com/detail/google-scholar-citation-t/mokndggbcedhfmjfjhjjoblbekaikepf">Add to Chrome</a></p><p>It’s free, on the Chrome Web Store.</p></li>
+    <li><p><b>Pin it.</b></p><p>Click the puzzle piece in the toolbar, then the pin. Your total shows on the icon.</p></li>
+    <li><p><b>Paste your profile link.</b></p><p>Open the popup and paste the address of your Google Scholar profile. That’s all the setup there is.</p></li>
+  </ol>
+</section>
+
+<footer>
+  <p>Built by <a href="https://claude.com/claude-code">Claude Code</a> (Opus 5.6). <a href="https://github.com/Leolty/google-scholar-citation-tracker">Source on GitHub</a>, MIT License. Version VERSION.</p>
+  <p>Not made or endorsed by Google.</p>
+</footer>
+</body>
+</html>

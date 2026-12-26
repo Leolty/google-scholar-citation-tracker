@@ -1,0 +1,24 @@
+name: Something is wrong
+description: The count, the history or a picture isn't what it should be.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you see, and what did you expect? A screenshot helps a lot.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Tracker and Chrome versions
+      description: The tracker's version is on its card in chrome://extensions, and Chrome's is in chrome://version.
+      placeholder: Tracker 3.5.0, Chrome 159
+    validations:
+      required: true
+  - type: input
+    id: style
+    attributes:
+      label: Which style were you using?
+      placeholder: Bloom, Garden, all of them…

@@ -1,0 +1,10 @@
+name: An idea
+description: A new style, a setting you miss, or something it should tell you.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What do you have in mind?
+    validations:
+      required: true
