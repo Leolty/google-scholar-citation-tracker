@@ -20,7 +20,7 @@ body.sheet {
 .wrap { max-width: 860px; margin: 0 auto; padding: 0 24px; }
 .page { padding-block: 28px 72px; }
 .band { overflow: hidden; background: var(--ground); color: var(--ink); }
-[data-style=simple] .band, [data-style=calendar] .band, [data-style=journal] .band { border-bottom: 1px solid var(--rule); }
+[data-style=simple] .band, [data-style=journal] .band { border-bottom: 1px solid var(--rule); }
 .band header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 28px 0 24px; }
 .band nav { display: flex; gap: 4px; margin-right: -12px; }
 .band nav a { padding: 7px 14px; border-radius: 9px; color: var(--muted); font-weight: 500; text-decoration: none; }
@@ -66,8 +66,8 @@ dialog .field { justify-items: stretch; }
 .field small { color: var(--quiet); font-size: 13px; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 #styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 18px 14px; }
-#styles button { flex-direction: column; align-items: flex-start; gap: 0; padding: 0; border: 0; background: none; text-align: left; font-weight: 400; }
-#styles canvas { width: 100%; aspect-ratio: 220 / 200; margin-bottom: 8px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--rule), 0 0 0 1px var(--rule); }
+#styles button { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 0; padding: 0; border: 0; background: none; text-align: left; font-weight: 400; }
+#styles canvas { width: 100%; aspect-ratio: 440 / 460; margin-bottom: 8px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--rule), 0 0 0 1px var(--rule); }
 #styles button:hover canvas { box-shadow: 0 0 0 2px var(--quiet); }
 #styles button[aria-pressed=true] canvas { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--text); }
 #styles strong { font-weight: 700; }
@@ -75,7 +75,7 @@ dialog .field { justify-items: stretch; }
 #updateInterval { width: 90px; }
 #status:empty { display: none; }
 #themes { display: flex; flex-wrap: wrap; gap: 12px; padding: 5px; margin-left: -5px; }
-#themes button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(circle, var(--g) 0 5px, var(--o) 5.5px 12px, var(--l) 12.5px 14px, var(--g) 14.5px); }
+#themes button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(circle, var(--l) 0 5px, var(--o) 5.5px 14px, var(--g) 14.5px); }
 #themes button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--text); }
 .slider { display: grid; grid-template-columns: 50px minmax(0, 240px) 48px; align-items: center; gap: 12px; }
 .choice { display: flex; gap: 10px; align-items: baseline; font-weight: 400; cursor: pointer; }

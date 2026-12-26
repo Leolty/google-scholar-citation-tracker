@@ -96,14 +96,18 @@ function loadFont(name) {
 const APPEARANCE_KEYS = ['popupStyle', 'theme', 'themeSettings', 'themeHueShift', 'themeDepth', 'mainFont', 'numberFont'];
 
 const darkMode = matchMedia('(prefers-color-scheme: dark)');
-const JOURNAL_FONT = "Charter, 'Bitstream Charter', Cambria, Georgia, serif";
+// What System means in styles with a typeface of their own.
+const STYLE_FONTS = {
+  journal: "Charter, 'Bitstream Charter', Cambria, Georgia, serif",
+  arcade: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
+};
 let appearance;
 
 // Colours and fonts for a style, in the theme you picked.
 function lookFor(style) {
   const font = (type) => {
     const name = fontName(type, appearance[`${type}Font`]);
-    return name === 'System' && style === 'journal' ? JOURNAL_FONT : FONTS[type][name];
+    return (name === 'System' && STYLE_FONTS[style]) || FONTS[type][name];
   };
   return { ...paletteFor(appearance.tuning, darkMode.matches, style), mainFont: font('main'), numberFont: font('number') };
 }
@@ -117,7 +121,6 @@ function useAppearance(data) {
   for (const name of ['ground', 'raised', 'ink', 'muted', 'stroke', 'wash', 'deep', 'onDeep', 'onDeepSoft']) {
     style.setProperty(`--${name}`, palette[name] ?? '');
   }
-  style.setProperty('--lit', palette.lit(0.6));
   for (const type of ['main', 'number']) {
     loadFont(fontName(type, data[`${type}Font`]));
     style.setProperty(`--${type}-font`, palette[`${type}Font`]);

@@ -30,28 +30,34 @@ function gainIn(points, start, end) {
   return { from, to, gain: to - from };
 }
 
-// Splits a range into days, weeks or months: [{ start, end, from, to, gain }]
-function toBuckets(points, range, now = Date.now()) {
-  if (!points.length) return [];
-  const edges = [startOfDay(now, 1)];
-  const span = (now - points[0].t) / DAY_MS;
-  if (range === 'all' && span > 200) {
-    const first = points[0].t;
-    for (let d = new Date(new Date(now).getFullYear(), new Date(now).getMonth(), 1); ; d.setMonth(d.getMonth() - 1)) {
-      edges.push(d.getTime());
-      if (d.getTime() <= first) break;
-    }
-  } else {
-    const days = range === 'all' ? Math.max(7, Math.ceil(span) + 1) : Number(range);
-    const step = days > 60 ? 7 : 1;
-    const count = Math.ceil(days / step);
-    for (let i = 1; i <= count; i++) edges.push(startOfDay(now, 1 - Math.min(days, i * step)));
-  }
-  edges.reverse();
-  return edges.slice(1).map((end, i) => {
-    const start = edges[i];
+// Midnight at the start of a range, or the very first entry for all time.
+const rangeStart = (points, range, now = Date.now()) => (range === 'all' ? points[0].t : startOfDay(now, 1 - Number(range)));
+
+// Cuts a range into at most this many equal stretches of whole days, ending today.
+// Leaves out the ones before tracking began: [{ start, end, from, to, gain }]
+function splitInto(points, range, most, now = Date.now()) {
+  const days = Math.round((startOfDay(now, 1) - startOfDay(rangeStart(points, range, now))) / DAY_MS);
+  const step = Math.ceil(days / most);
+  return Array.from({ length: Math.ceil(days / step) }, (_, i) => {
+    const start = startOfDay(now, 1 - Math.min(days, (i + 1) * step));
+    const end = startOfDay(now, 1 - i * step);
     return { start, end, ...gainIn(points, start, end) };
-  });
+  }).filter((s) => s.end > points[0].t).reverse();
+}
+
+// How this range compares with what came before it.
+// { doubled: t } for all time, or { before: n, steady } for a number of days.
+function trendOf(points, range, now = Date.now()) {
+  if (range === 'all') {
+    const doubled = arrivalOf(points, Math.ceil(points.at(-1).v / 2));
+    return doubled && doubled > points[0].t ? { doubled } : {};
+  }
+  const start = rangeStart(points, range, now);
+  const earlier = startOfDay(start, -Number(range));
+  if (earlier < startOfDay(points[0].t)) return {};
+  const gain = gainIn(points, start, now + 1).gain;
+  const before = gainIn(points, earlier, start).gain;
+  return { before, steady: Math.abs(gain - before) <= 0.05 * Math.abs(before) };
 }
 
 // The next round number worth waiting for: 3,000 after 2,647, or 150 after 120.
@@ -73,23 +79,10 @@ function passedMilestones(points) {
   const best = Math.max(...points.map((p) => p.v));
   const list = [];
   for (let power = 10; power <= best; power *= 10) {
-    for (const value of [power, 2 * power, 5 * power]) if (value <= best) list.push({ value, ...arrivalOf(points, value) });
+    for (const value of [power, 2 * power, 5 * power]) if (value <= best) list.push({ value, t: arrivalOf(points, value) });
   }
   return list;
 }
 
-// Where each year starts, counted in citations: [{ year, from }]
-function yearBands(points, now = Date.now()) {
-  const bands = [];
-  for (let year = new Date(points[0].t).getFullYear(); year <= new Date(now).getFullYear(); year++) {
-    bands.push({ year, from: countAt(points, new Date(year, 0, 1).getTime()) });
-  }
-  return bands;
-}
-
-// When the nth citation showed up: { t, exact }. "exact" means to the day.
-function arrivalOf(points, n) {
-  const i = points.findIndex((p) => p.v >= n);
-  if (i < 0) return null;
-  return { t: points[i].t, exact: i > 0 && points[i].t - points[i - 1].t <= 2 * DAY_MS };
-}
+// When the nth citation showed up.
+const arrivalOf = (points, n) => points.find((p) => p.v >= n)?.t ?? null;

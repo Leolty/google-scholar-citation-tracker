@@ -8,7 +8,7 @@ A Chrome extension that shows your Google Scholar citations growing, in the styl
 
 - Total citations on the toolbar badge, refreshed on a schedule you choose
 - Six styles, switched from the popup or in Settings
-- What's new since your last visit, your pace, and when to expect the next milestone
+- What's new since your last visit, how that compares with the period before, and when to expect the next milestone
 - Gains over 10 days, 30 days, 180 days or all time; point at any style to look back in time
 - Save any style as a picture
 - An editable history, with CSV import and export
@@ -17,14 +17,18 @@ A Chrome extension that shows your Google Scholar citations growing, in the styl
 
 ## Styles
 
-| Style | What it shows |
+Every style has to pass one test: cover the numbers, and you can still see where your citations are heading.
+
+| Style | How it shows the trend |
 | --- | --- |
-| Bloom | A dot for every citation, oldest at the centre. Hollow dots are what's left to the next milestone. Slide across the bars to rewind it. |
+| Garden | A flower for each stretch of time. Its height is your total by then, its size is what that stretch added, and every seed is a citation. |
 | Simple | One number, one line |
-| Calendar | Days, months or years shaded by citations gained |
-| Ridges | A mountain line per month, with a peak for every busy day |
-| Poster | The number as large as it goes, filled by its growth curve |
-| Journal | A title, an abstract and a Figure 1 |
+| Summit | Your total is the mountain. Each band of color is the same number of citations, and the next peak is waiting. |
+| Poster | Your count at a few moments, each as large as it was. Bigger number, bigger type. |
+| Arcade | A staircase with you on top. New citations are coins. |
+| Journal | An abstract and a Figure 1, with your current pace carried forward |
+
+Point at any of them, or use the arrow keys, to look back in time.
 
 To add one, write a scene in `styles.js`, list it in `STYLES` and `SCENES`, and give it colors in `palette.js`.
 
@@ -49,9 +53,8 @@ Your profile ID, history and settings stay in Chrome's local storage. The extens
 | `background.js` | Fetches the count, updates the badge and records history |
 | `popup.*`, `history.*`, `options.*` | The three pages |
 | `styles.js` | The six styles |
-| `bloom.js` | Draws and animates the bloom |
-| `stats.js` | Gains, pace, milestones and arrival dates, worked out from the history |
+| `stats.js` | Gains, trends, pace and milestones, worked out from the history |
 | `palette.js` | Builds each theme's colors for each style |
 | `common.js`, `ui.css`, `pages.css` | Shared storage, formatting and styles |
-| `chart.js` | Line chart for the history page and the Simple style |
+| `chart.js` | Line chart for the history page |
 | `data.js` | Import, export and merge |
