@@ -39,7 +39,7 @@ header .icon { width: 34px; }
 [data-style=bloom] #caption span + span::before { content: none; }
 [data-style=bloom] #facts { margin: 8px 0; }
 
-/* Watercolor, Ink, Oil, Print: the painting fills the popup, and the figures sit on its foreground */
+/* Garden, City, Bamboo, Hillside: the painting fills the popup, and the figures sit on its foreground */
 [data-painted] body { position: relative; height: 590px; display: flex; flex-direction: column; }
 [data-painted] #view { flex: 1; grid-template-areas: "read" "." "facts" "ranges"; grid-template-rows: auto 1fr; }
 [data-painted] #scene { position: absolute; inset: 0; }
@@ -52,8 +52,22 @@ header .icon { width: 34px; }
 [data-painted] #ranges button:hover { color: var(--onDeep); }
 [data-painted] #ranges button[aria-pressed=true] { background: var(--onDeep); color: var(--deep); }
 
-/* Poster: the drawing is the number */
-[data-style=poster] #count { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* Arcade: the picture draws its own number, and the ground carries the figures */
+[data-style=arcade] #view { grid-template-areas: "scene" "facts" "ranges"; }
+[data-style=arcade] #readout { grid-area: scene; z-index: 1; align-self: start; padding: 78px 2px 0; }
+[data-style=arcade] #caption { margin-top: 5px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+[data-style=arcade] #scene { height: 414px; margin: 0 -16px; }
+[data-style=arcade] body { padding-bottom: 0; }
+[data-style=arcade] :is(#facts, #ranges) { margin: 0 -16px; padding: 8px 18px 10px; background: var(--deep); color: var(--onDeep); }
+[data-style=arcade] :is(#facts span, #ranges button) { color: var(--onDeepSoft); font-size: 12px; letter-spacing: -0.02em; }
+[data-style=arcade] #facts strong { font-size: 22px; letter-spacing: -0.04em; }
+[data-style=arcade] #ranges { padding: 0 14px 14px; }
+[data-style=arcade] #ranges button { border-radius: 0; }
+[data-style=arcade] #ranges button:hover { color: var(--onDeep); }
+[data-style=arcade] #ranges button[aria-pressed=true] { background: var(--onDeep); color: var(--deep); }
+
+/* Arcade and Poster: the drawing is the number */
+:is([data-style=arcade], [data-style=poster]) #count { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* Simple */
 [data-style=simple] #view { grid-template-areas: "read" "facts" "scene" "ranges"; }

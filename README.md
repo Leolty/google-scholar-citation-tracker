@@ -7,7 +7,7 @@ A Chrome extension that shows your Google Scholar citations growing, in the styl
 ## Features
 
 - Total citations on the toolbar badge, refreshed on a schedule you choose
-- Nine styles, switched from the popup or in Settings
+- Ten styles, switched from the popup or in Settings
 - What's new since your last visit, how that compares with the period before, and when to expect the next milestone
 - Gains over 10 days, 30 days, 180 days or all time; point at any style to look back in time
 - Save any style as a picture
@@ -19,23 +19,24 @@ A Chrome extension that shows your Google Scholar citations growing, in the styl
 
 Every style has to pass one test: cover the numbers, and you can still see where your citations are heading.
 
-| Style | How it shows the trend |
-| --- | --- |
-| Bloom | A dot for every citation, oldest at the centre (above 5,000, each dot stands for a few). The columns below climb with your total; slide along them to rewind the flower. |
-| Watercolor | Your history is the furthest ridge, washed over nearer ones that rise with it |
-| Ink | Your history as one pull of a loaded brush, running dry at today |
-| Oil | Short thick strokes that climb the land your history makes |
-| Print | Ten bars, each as tall as your total by then, in three overlapping inks |
-| Simple | One number, one line |
-| Poster | Your count at a few moments, each as large as it was. Bigger number, bigger type. |
-| Journal | An abstract and a Figure 1, with your current pace carried forward |
-| Ticker | Your citations as a stock, with the gain for each range and how it compares with the one before |
+| Style | Made with | How it shows the trend |
+| --- | --- | --- |
+| Bloom | Dots | A dot for every citation, oldest at the centre (above 5,000, each dot stands for a few). The columns below climb with your total; slide along them to rewind the flower. |
+| Garden | Watercolor | A row of flowers, each as tall as your total by then and as large as what it gained, with seeds for the citations |
+| Arcade | Pixel art | A staircase with you on top of it. New citations are coins. |
+| City | Screen print | Towers as tall as your total by then, with windows lit by the citations each one gained |
+| Bamboo | Ink and brush | Stalks as tall as your total by then. Every joint is the same number of citations. |
+| Hillside | Oil paint | The land is your history, under a sky that turns around the sun |
+| Simple | One line | One number, one line |
+| Poster | Type | Your count at a few moments, each as large as it was. Bigger number, bigger type. |
+| Journal | A printed page | An abstract and a Figure 1, with your current pace carried forward |
+| Ticker | A trading screen | Your citations as a stock, with the gain for each range and how it compares with the one before |
 
 Point at any of them, or use the arrow keys, to look back in time.
 
-In the four painted styles a fleck of paint lands for each new citation. The finished picture is kept in the browser's cache, so it is only painted again when something changes.
+New citations land as you open the popup: petals in Garden, leaves in Bamboo, coins in Arcade, lit windows in City, flecks of paint on Hillside. Garden, City, Bamboo and Hillside are painted once and kept in the browser's cache, so they are only painted again when something changes.
 
-To add one, write a scene in `styles.js`, list it in `STYLES` and `SCENES`, and give it colors in `palette.js`.
+Each style is its own picture made its own way: no two share a subject or a technique. To add one, write a scene in `styles.js`, list it in `STYLES` and `SCENES`, and give it colors in `palette.js`.
 
 ## Run it locally
 
@@ -57,8 +58,8 @@ Your profile ID, history and settings stay in Chrome's local storage. The extens
 | --- | --- |
 | `background.js` | Fetches the count, updates the badge and records history |
 | `popup.*`, `history.*`, `options.*` | The three pages |
-| `styles.js` | The nine styles |
-| `paint.js` | How watercolor, ink, oil and print are made, pixel by pixel |
+| `styles.js` | The ten styles |
+| `paint.js` | How the watercolor, ink, print and oil are made, pixel by pixel |
 | `stats.js` | Gains, trends, pace and milestones, worked out from the history |
 | `palette.js` | Builds each theme's colors for each style |
 | `common.js`, `ui.css`, `pages.css` | Shared storage, formatting and styles |

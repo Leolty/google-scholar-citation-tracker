@@ -168,10 +168,10 @@ async function readNews(seen, count) {
 
 // Before the first count: a painting of what's to come, whatever style is chosen.
 function showPromise() {
-  const palette = lookFor('watercolor');
-  wear('watercolor', palette);
+  const palette = lookFor('garden');
+  wear('garden', palette);
   const points = Array.from({ length: 60 }, (_, i) => ({ t: startOfDay(Date.now(), i - 59), v: Math.round(4 + 0.05 * i ** 2.1 + 9 * Math.sin(i / 5)) }));
-  scene ??= new WatercolorScene($('scene'), { onFocus() {}, onCount() {} });
+  scene ??= new GardenScene($('scene'), { onFocus() {}, onCount() {} });
   scene.canvas.inert = true;
   scene.update({ points, range: 'all', count: points.at(-1).v, bare: true }, palette, { intro: true });
   setCaption('waiting for your first update');

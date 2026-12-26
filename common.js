@@ -100,6 +100,7 @@ const darkMode = matchMedia('(prefers-color-scheme: dark)');
 const MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
 const STYLE_FONTS = {
   journal: "Charter, 'Bitstream Charter', Cambria, Georgia, serif",
+  arcade: MONO,
   ticker: MONO
 };
 let appearance;
