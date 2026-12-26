@@ -6,7 +6,8 @@ header button:hover { background: var(--raised); color: var(--ink); }
 header .icon { width: 34px; }
 #refresh { margin-right: auto; padding: 0 10px 0 8px; font-weight: 400; white-space: nowrap; }
 
-/* One set of parts; each style arranges them its own way. */
+/* One set of parts; each style arranges them its own way. Line heights of the number are
+   in px, so nothing below it moves when a long one is shrunk to fit. */
 #view { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "read" "scene" "facts" "ranges"; }
 #readout { grid-area: read; pointer-events: none; }
 #scene { grid-area: scene; }
@@ -15,7 +16,7 @@ header .icon { width: 34px; }
 #scene canvas { display: block; width: 100%; height: 100%; }
 #scene canvas:focus-visible { outline-offset: -4px; }
 
-#count { width: max-content; white-space: nowrap; font-size: 50px; line-height: 1; font-weight: 700; letter-spacing: -0.035em; }
+#count { width: max-content; white-space: nowrap; font-size: 50px; line-height: 50px; font-weight: 700; letter-spacing: -0.035em; }
 #caption { color: var(--muted); line-height: 1.25; }
 #caption span + span::before { content: ' · '; }
 
@@ -32,7 +33,7 @@ header .icon { width: 34px; }
 /* Garden, Summit, Arcade: the picture fills the card, with the number in its corner and the ground carrying the figures */
 [data-style=garden] #view, [data-style=summit] #view, [data-style=arcade] #view { grid-template-areas: "scene" "facts" "ranges"; }
 [data-style=garden] #readout, [data-style=summit] #readout, [data-style=arcade] #readout { grid-area: scene; z-index: 1; align-self: start; padding: 8px 2px 0; }
-[data-style=garden] #count, [data-style=summit] #count { font-size: 60px; }
+[data-style=garden] #count, [data-style=summit] #count { font-size: 60px; line-height: 60px; }
 [data-style=garden] #caption, [data-style=summit] #caption, [data-style=arcade] #caption { margin-top: 5px; }
 [data-style=garden] #scene, [data-style=summit] #scene, [data-style=arcade] #scene { height: 414px; margin: 0 -16px; }
 :is([data-style=garden], [data-style=summit], [data-style=arcade]) body { padding-bottom: 0; }
@@ -52,8 +53,11 @@ header .icon { width: 34px; }
 
 /* Simple */
 [data-style=simple] #view { grid-template-areas: "read" "facts" "scene" "ranges"; }
-[data-style=simple] #readout { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; }
-[data-style=simple] #count { font-size: 56px; line-height: 1.1; }
+[data-style=simple] #readout { display: flex; align-items: flex-end; gap: 8px; margin-top: 4px; }
+[data-style=simple] #caption { margin-bottom: 9px; white-space: nowrap; }
+[data-style=simple] #caption span { display: block; } /* two lines beside the number, so nothing below moves */
+[data-style=simple] #caption span + span::before { content: none; }
+[data-style=simple] #count { font-size: 56px; line-height: 62px; }
 [data-style=simple] #next { display: none; }
 [data-style=simple] #facts strong { display: inline; font-size: 14px; letter-spacing: 0; }
 [data-style=simple] #scene { height: 190px; margin: 14px 0 12px; }
@@ -70,7 +74,7 @@ header .icon { width: 34px; }
 /* Journal: title, abstract, figure */
 [data-style=journal] #view { grid-template-areas: "read" "facts" "scene" "ranges"; }
 [data-style=journal] #readout { display: grid; justify-items: center; margin: 4px 0 12px; }
-[data-style=journal] #count { font-size: 58px; font-weight: 400; letter-spacing: -0.02em; }
+[data-style=journal] #count { font-size: 58px; line-height: 58px; font-weight: 400; letter-spacing: -0.02em; }
 [data-style=journal] #caption { font-style: italic; }
 [data-style=journal] #facts { display: none; }
 [data-style=journal] #abstract { padding: 10px 0; border: solid var(--ink); border-width: 1px 0; line-height: 1.45; hyphens: auto; }
