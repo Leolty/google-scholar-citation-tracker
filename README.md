@@ -26,18 +26,18 @@
 
 <table>
   <tr>
-    <td align="center" width="20%"><img src="docs/pictures/bloom.webp" width="150" alt=""><br><b>Bloom</b><br>a dot for every citation</td>
-    <td align="center" width="20%"><img src="docs/pictures/garden.webp" width="150" alt=""><br><b>Garden</b><br>watercolor flowers</td>
-    <td align="center" width="20%"><img src="docs/pictures/arcade.webp" width="150" alt=""><br><b>Arcade</b><br>a pixel staircase</td>
-    <td align="center" width="20%"><img src="docs/pictures/city.webp" width="150" alt=""><br><b>City</b><br>a screen-printed skyline</td>
-    <td align="center" width="20%"><img src="docs/pictures/bamboo.webp" width="150" alt=""><br><b>Bamboo</b><br>ink and brush</td>
+    <td align="center" valign="top" width="20%"><img src="docs/pictures/bloom.webp" width="150" alt=""><br><b>Bloom</b><br>a dot for every citation</td>
+    <td align="center" valign="top" width="20%"><img src="docs/pictures/garden.webp" width="150" alt=""><br><b>Garden</b><br>watercolor flowers</td>
+    <td align="center" valign="top" width="20%"><img src="docs/pictures/arcade.webp" width="150" alt=""><br><b>Arcade</b><br>a pixel staircase</td>
+    <td align="center" valign="top" width="20%"><img src="docs/pictures/city.webp" width="150" alt=""><br><b>City</b><br>a screen-printed skyline</td>
+    <td align="center" valign="top" width="20%"><img src="docs/pictures/bamboo.webp" width="150" alt=""><br><b>Bamboo</b><br>ink and brush</td>
   </tr>
   <tr>
-    <td align="center" width="20%"><img src="docs/pictures/hillside.webp" width="150" alt=""><br><b>Hillside</b><br>thick oil paint</td>
-    <td align="center" width="20%"><img src="docs/pictures/simple.webp" width="150" alt=""><br><b>Simple</b><br>one number, one line</td>
-    <td align="center" width="20%"><img src="docs/pictures/poster.webp" width="150" alt=""><br><b>Poster</b><br>big type</td>
-    <td align="center" width="20%"><img src="docs/pictures/journal.webp" width="150" alt=""><br><b>Journal</b><br>your own Figure 1</td>
-    <td align="center" width="20%"><img src="docs/pictures/ticker.webp" width="150" alt=""><br><b>Ticker</b><br>your citations as a stock</td>
+    <td align="center" valign="top" width="20%"><img src="docs/pictures/hillside.webp" width="150" alt=""><br><b>Hillside</b><br>thick oil paint</td>
+    <td align="center" valign="top" width="20%"><img src="docs/pictures/simple.webp" width="150" alt=""><br><b>Simple</b><br>one number, one line</td>
+    <td align="center" valign="top" width="20%"><img src="docs/pictures/poster.webp" width="150" alt=""><br><b>Poster</b><br>big type</td>
+    <td align="center" valign="top" width="20%"><img src="docs/pictures/journal.webp" width="150" alt=""><br><b>Journal</b><br>your own Figure 1</td>
+    <td align="center" valign="top" width="20%"><img src="docs/pictures/ticker.webp" width="150" alt=""><br><b>Ticker</b><br>your citations as a stock</td>
   </tr>
 </table>
 
