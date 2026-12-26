@@ -583,6 +583,7 @@ class PosterScene extends Scene {
       ctx.font = r.font;
       ctx.letterSpacing = r.spacing;
       const text = i === n - 1 && Math.round(at) === i ? formatCount(shown) : r.text;
+      if (text !== r.text) ctx.scale(Math.min(1, r.wide / ctx.measureText(text).width), 1); // some digits are wider
       for (const [color, alpha] of [[palette.row(n > 1 ? i / (n - 1) : 1), 1], [palette.now, chosen]]) {
         if (!alpha) continue;
         ctx.globalAlpha = alpha;
