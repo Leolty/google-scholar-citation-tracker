@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Google Scholar Citation Tracker",
   "description": "Watch your Google Scholar citations grow, in ten styles from watercolor flowers to pixel art. Total on the toolbar badge.",
-  "version": "3.5.0",
+  "version": "3.5.1",
   "permissions": [
     "alarms",
     "storage"
@@ -23,6 +23,7 @@
   },
   "icons": {
     "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.5.1 (2026-12-26)
+
+**A new icon, about citations.** Two quotation marks in watercolor, the second one grown. It stays readable with your count on top of it.
+
 ## 3.5.0 (2026-12-26)
 
 **Ten styles to watch your citations grow.**

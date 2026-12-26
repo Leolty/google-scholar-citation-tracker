@@ -14,7 +14,7 @@ body:
     attributes:
       label: Tracker and Chrome versions
       description: The tracker's version is on its card in chrome://extensions, and Chrome's is in chrome://version.
-      placeholder: Tracker 3.5.0, Chrome 159
+      placeholder: Tracker 3.5.1, Chrome 159
     validations:
       required: true
   - type: input
