@@ -166,15 +166,14 @@ async function readNews(seen, count) {
   return Number.isFinite(base) && base !== count ? { base, since } : null;
 }
 
-// Before the first count: a garden still in bud, whatever style comes next.
-function showSeedlings() {
-  document.documentElement.dataset.style = 'garden';
-  const palette = lookFor('garden');
-  for (const name of ['ground', 'raised', 'ink', 'muted', 'deep', 'onDeep', 'onDeepSoft']) document.documentElement.style.setProperty(`--${name}`, palette[name]);
-  const points = Array.from({ length: 10 }, (_, i) => ({ t: startOfDay(Date.now(), i - 9), v: (i + 3) ** 2 }));
-  scene ??= new GardenScene($('scene'), { onFocus() {}, onCount() {} });
+// Before the first count: a painting of what's to come, whatever style is chosen.
+function showPromise() {
+  const palette = lookFor('watercolor');
+  wear('watercolor', palette);
+  const points = Array.from({ length: 60 }, (_, i) => ({ t: startOfDay(Date.now(), i - 59), v: Math.round(4 + 0.05 * i ** 2.1 + 9 * Math.sin(i / 5)) }));
+  scene ??= new WatercolorScene($('scene'), { onFocus() {}, onCount() {} });
   scene.canvas.inert = true;
-  scene.update({ points, range: '10', count: points.at(-1).v, bare: true }, palette, { intro: true });
+  scene.update({ points, range: 'all', count: points.at(-1).v, bare: true }, palette, { intro: true });
   setCaption('waiting for your first update');
 }
 
@@ -184,7 +183,8 @@ async function render() {
     ...APPEARANCE_KEYS
   ]);
   const points = toPoints(data.citationHistory || []);
-  const total = toNumber(data.citations ?? points.at(-1)?.v);
+  const saved = toNumber(data.citations ?? '');
+  const total = Number.isFinite(saved) ? saved : points.at(-1)?.v;
   // The newest count may not be in the history yet, because "once a day" keeps the first one.
   if (Number.isFinite(total) && total !== points.at(-1)?.v) {
     points.push({ t: Math.max(data.lastUpdated || 0, (points.at(-1)?.t || 0) + 1), v: total });
@@ -203,7 +203,7 @@ async function render() {
 
   document.documentElement.toggleAttribute('data-empty', empty);
   if (empty) {
-    showSeedlings();
+    showPromise();
     return data;
   }
 

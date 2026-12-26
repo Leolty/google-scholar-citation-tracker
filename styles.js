@@ -14,12 +14,12 @@
 
 const STYLES = {
   bloom: { name: 'Bloom', note: 'Grows dot by dot' },
-  garden: { name: 'Garden', note: 'Taller as you grow' },
+  watercolor: { name: 'Watercolor', note: 'Washes on rough paper' },
+  ink: { name: 'Ink', note: 'One pull of the brush' },
+  oil: { name: 'Oil', note: 'Thick paint, turning sky' },
+  print: { name: 'Print', note: 'Three inks and some grain' },
   simple: { name: 'Simple', note: 'One number, one line' },
-  summit: { name: 'Summit', note: 'Your count is the climb' },
   poster: { name: 'Poster', note: 'Bigger number, bigger type' },
-  arcade: { name: 'Arcade', note: 'Every gain is a step up' },
-  city: { name: 'City', note: 'Lit up by new citations' },
   journal: { name: 'Journal', note: 'Set like a page from a paper' },
   ticker: { name: 'Ticker', note: 'Your citations as a stock' }
 };
@@ -45,8 +45,6 @@ const pop = (x) => 1 + 2.7 * (clamp(x) - 1) ** 3 + 1.7 * (clamp(x) - 1) ** 2; //
 // Item i of n takes its turn as a whole goes from 0 to 1. overlap: how much they share it.
 const turnOf = (whole, i, n, overlap = 0.6) => clamp((whole - (1 - overlap) * (i / Math.max(1, n))) / overlap);
 const between = (a, b, share) => a + (b - a) * share;
-// The same "random" number every time, so pictures hold still.
-const speckle = (a, b = 0) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
 
 /* The scene every style is built on */
 
@@ -124,20 +122,20 @@ class Scene {
   tick(now) {
     // A replaced scene stops here, so it can't overwrite the next one's number.
     if (!this.canvas.isConnected) return;
-    const dt = Math.min(48, Math.max(0, now - this.last));
+    const dt = Math.min(100, Math.max(0, now - this.last)); // keeps to time on a busy computer
     this.last = now;
     const end = this.plan.stops.length - 1;
     const target = this.focus ?? end;
+    this.arrived = clamp(this.arrived + dt / 700);
     if (this.built < 1) {
-      this.built = clamp(this.built + dt / 950);
+      this.built = clamp(this.built + dt / 380);
       this.at = end * easeInOut(this.built);
     } else {
-      this.arrived = clamp(this.arrived + dt / 1300);
       const gap = target - this.at;
       this.at = this.still || Math.abs(gap) < 0.01 ? target : this.at + gap * (1 - Math.exp(-dt / 75));
     }
     this.render();
-    this.running = this.built < 1 || this.arrived < 1 || this.at !== target || this.busy(now);
+    this.running = this.busy(now) || this.built < 1 || this.arrived < 1 || this.at !== target;
     if (this.running) requestAnimationFrame((next) => this.tick(next));
   }
 
@@ -148,7 +146,7 @@ class Scene {
   render() {
     const { ctx, plan, palette, model, from, built, at, arrived } = this;
     const landed = Math.round(between(from, model.count, easeInOut(arrived)));
-    const shown = this.focus === null ? landed : plan.stops[this.focus].count;
+    const shown = this.focus === null ? model.count : plan.stops[this.focus].count; // the number never waits
     ctx.clearRect(0, 0, this.w, this.h);
     this.constructor.paint(ctx, plan, palette, { built, at, arrived, landed, shown, ...this.extras() });
     if (this.focus === null && !this.naming) this.onCount(shown);
@@ -220,6 +218,7 @@ function writeMarks(ctx, marks, y, font, color) {
    with your total; sliding along them rewinds the flower. */
 
 const SPIRAL = Math.PI * (3 - Math.sqrt(5)); // how a sunflower packs its seeds
+const WAVE_MS = 800; // how long a ripple takes to cross the flower
 const PER_DOT = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
 
 class BloomScene extends Scene {
@@ -276,11 +275,11 @@ class BloomScene extends Scene {
   }
 
   busy(now) {
-    if (!this.greeted && this.built === 1) {
+    if (!this.greeted) {
       this.greeted = true;
       this.ripple(); // here come the new ones
     }
-    this.ripples = this.ripples.filter((r) => now - r.start < 1100);
+    this.ripples = this.ripples.filter((r) => now - r.start < WAVE_MS);
     return this.ripples.length > 0;
   }
 
@@ -347,7 +346,7 @@ class BloomScene extends Scene {
         if (gap < 46) swell += 1.1 * (1 - gap / 46) ** 2;
       }
       for (const wave of ripples) {
-        const age = (now - wave.start) / 1100;
+        const age = (now - wave.start) / WAVE_MS;
         const edge = Math.abs(Math.hypot(d.x - wave.x, d.y - wave.y) - age * size * 1.1);
         if (edge < 34) swell += 0.9 * (1 - edge / 34) * (1 - age);
       }
@@ -392,112 +391,204 @@ class BloomScene extends Scene {
   }
 }
 
-/* Garden: a flower for each stretch of time. Its height is your total by then, its size
-   is what that stretch added, and every seed is a citation. */
+/* Painted styles: your history is the line of the land, made by the painters in paint.js.
+   A plain underpainting shows at once, and the picture is brushed over it. */
 
-const MAX_SEEDS = 3000;
+class PaintedScene extends Scene {
+  // Each painter's habits: how high it reaches, how big its sun is and how much it smooths the line.
+  static how = null;
 
-class GardenScene extends Scene {
   static plan(model, w, h) {
-    const { points, range, count, base = count, bare } = model;
-    const parts = splitInto(points, range, { 180: 13, all: 16 }[range] ?? 10);
-    const n = parts.length;
-    const gains = parts.map((p) => Math.max(0, p.gain));
-    // Until the count first changes there is nothing to compare, so one flower holds everything so far.
-    if (!bare && points.every((p) => p.v === count)) gains[n - 1] = count;
-    const all = gains.reduce((a, b) => a + b, 0);
-    const per = PER_DOT.find((p) => all / p <= MAX_SEEDS) ?? Math.ceil(all / MAX_SEEDS);
-    const seeds = gains.map((g) => (g && !bare ? Math.max(1, Math.round(g / per)) : 0));
-    const largest = n <= 5 ? 46 : range === 'all' ? 37 : 31;
-    const pitch = Math.min(7.6, largest / Math.sqrt(Math.max(...seeds) + 0.5));
-    const size = (s) => pitch * (Math.sqrt(s) + 0.6);
+    const { lead, radius, soft, bars, inset = 0, clear = 14 } = this.how;
+    const above = model.card ? 0 : 44; // the buttons
+    const foot = h - (model.card ? 34 : 152); // the figures
+    const right = w - inset;
+    const line = lineOf(model);
+    const parts = bars && splitInto(model.points, model.range, bars);
+    const start = parts ? parts[0].start : line[0].t;
+    const end = parts ? parts.at(-1).end : line.at(-1).t;
+    const x = (t) => ((t - start) / Math.max(1, end - start)) * right;
+    const marks = parts ? parts.map((p, i) => ({ x: (i * w) / parts.length, v: p.to })) : line.map((p) => ({ x: x(p.t), v: p.v }));
+    const reach = [...marks];
+    const next = parts ? -1 : marks.findIndex((m) => m.x > CORNER.width);
+    if (next > 0) { // a steep stretch has to clear the number too, not just its two ends
+      const [a, b] = [marks[next - 1], marks[next]];
+      reach.push({ x: CORNER.width - 1, v: between(a.v, b.v, (CORNER.width - a.x) / (b.x - a.x)) });
+    }
+    const y = climb(reach, { floor: foot - 42, top: above + lead, zero: model.range === 'all', corner: above + CORNER.height + clear });
+    for (const m of marks) m.y = y(m.v);
 
-    const ground = h - 32;
-    const right = w - 14 - Math.max(12, size(seeds[n - 1]));
-    const left = Math.max(24, size(seeds[0]) + 5);
-    const flowers = parts.map((p, i) => ({ ...p, v: p.to, seeds: seeds[i], size: size(seeds[i]), x: n > 1 ? between(left, right, i / (n - 1)) : w * 0.7 }));
-    const reach = Math.max(0, ...flowers.filter((f) => f.x < CORNER.width).map((f) => f.size));
-    const y = climb(flowers, { floor: ground - 40, top: 12 + size(seeds[n - 1]), zero: range === 'all', corner: 100 + reach });
-    for (const f of flowers) f.y = y(f.v);
+    let top = new Float32Array(w + 1);
+    for (let i = 0, p = 0; i <= w; i++) {
+      while (marks[p + 1] && marks[p + 1].x <= i) p++;
+      const [a, b] = [marks[p], marks[p + 1]];
+      top[i] = parts || !b ? a.y : between(a.y, b.y, clamp((i - a.x) / Math.max(0.01, b.x - a.x)));
+    }
+    for (let pass = 0; pass < 2 && soft; pass++) {
+      top = top.map((_, i) => {
+        const reach = Math.min(soft, i, w - i); // the ends stay put
+        let sum = 0;
+        for (let j = i - reach; j <= i + reach; j++) sum += top[j];
+        return sum / (2 * reach + 1);
+      });
+    }
 
-    const step = parts[n - 1].end - parts[n - 1].start;
-    const x = (t) => (n > 1 ? right + ((right - left) / (n - 1)) * ((t - parts[n - 1].end) / step) : left);
+    const stops = parts
+      ? parts.map((p, i) => ({ x: ((i + 0.5) * w) / parts.length, count: p.to, lines: [betweenDays(p.start, p.end), gainText(p.gain)] }))
+      : lineStops(line, x, model.count);
+    const sun = openSky(top, w, above + CORNER.height, radius);
+    const tip = { x: Math.min(right, w - 14), y: top[Math.round(right)] };
+    const random = randomFrom(21);
+    const flecks = [];
+    const fresh = Math.min(40, Math.max(0, model.count - (model.base ?? model.count)));
+    for (let tries = 0; flecks.length < fresh && tries < 2000; tries++) { // spattered around today, in open sky
+      const away = 12 + (50 + tries) * random();
+      const angle = Math.PI * (0.35 + 0.85 * random());
+      const f = { x: tip.x + Math.cos(angle) * away, y: tip.y - Math.sin(angle) * away * 0.8, r: 1.1 + 2.4 * random() ** 2, turn: random() * 3 };
+      const open = f.x > 8 && f.x < w - 6 && f.y > above + 6 && f.y < top[Math.round(f.x)] - 5 && !(f.x < CORNER.width && f.y < above + CORNER.height);
+      if (open && flecks.every((o) => Math.hypot(o.x - f.x, o.y - f.y) > o.r + f.r + 2)) flecks.push(f);
+    }
     return {
-      flowers, ground, pitch, w, h,
-      fresh: Math.min(seeds[n - 1], Math.max(0, Math.round((count - base) / per))),
-      marks: bare ? [] : dateMarks(parts[0].start, parts[n - 1].end, x, 18, w - 18),
-      stops: flowers.map((f) => ({ x: f.x, count: f.to, lines: [betweenDays(f.start, f.end), gainText(f.gain)] }))
+      w, h, top, foot, right, stops, sun, flecks, bars: parts && marks.map((m) => m.y),
+      markY: model.card ? h - 12 : foot + 24,
+      marks: model.bare ? [] : dateMarks(start, end, x, 18, w - 18)
     };
   }
 
-  static paint(ctx, { flowers, ground, pitch, fresh, marks, w, h }, palette, { built, at, arrived }) {
-    const n = flowers.length;
-    ctx.lineCap = 'round';
-    flowers.forEach((f, i) => {
-      const y = ground - (ground - f.y) * easeOut(turnOf(built, i, n));
-      const tall = ground - y;
-      const root = f.x - 9 + (speckle(i) - 0.5) * 8;
-      f.head = y;
-      ctx.globalAlpha = 0.35 + 0.65 * clamp(at - i + 1);
-      ctx.strokeStyle = palette.stem;
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.moveTo(root, ground + 2);
-      ctx.bezierCurveTo(root - 6, ground - tall * 0.4, f.x - 2, y + tall * 0.4, f.x, y);
-      ctx.stroke();
-      ctx.fillStyle = palette.leaf;
-      for (const side of tall > 70 ? [-1, 1] : [1]) {
-        ctx.save();
-        ctx.translate(root - 1, ground - tall * 0.36 + side * 11);
-        ctx.rotate(side * 0.7 - Math.PI / 2);
-        ctx.beginPath();
-        ctx.ellipse(9, 0, Math.min(10, tall / 4), 3.6, 0, 0, 7);
-        ctx.fill();
-        ctx.restore();
-      }
+  // The finished painting, k pixels to every CSS pixel.
+  static picture({ w, h, top, foot, right, sun, bars }, palette, k) {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(w * k);
+    canvas.height = Math.round(h * k);
+    const line = Float32Array.from({ length: canvas.width }, (_, i) => along(top, Math.min(w, i / k), (y) => y) * k);
+    this.how.painter(canvas.getContext('2d'), canvas.width, canvas.height, {
+      top: line, k, foot: foot * k, end: right * k, bars: bars?.map((y) => y * k), sun: { x: sun.x * k, y: sun.y * k }, c: palette.paint
     });
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = palette.deep;
-    ctx.fillRect(0, ground, w, h - ground);
-    writeMarks(ctx, marks, ground + 20, palette.mainFont, palette.onDeepSoft);
+    return canvas;
+  }
 
-    flowers.forEach((f, i) => {
-      const open = clamp(at - i + 1);
-      const scale = pop(open);
-      if (!f.seeds || open < 0.9) {
-        ctx.fillStyle = palette.stem;
-        ctx.beginPath();
-        ctx.ellipse(f.x, f.head - 2, 3.4, 5.6, 0, 0, 7);
-        ctx.fill();
-      }
-      if (!f.seeds || scale <= 0) return;
-      if (f.seeds > 24) {
-        ctx.fillStyle = palette.ground; // a clear edge where flowers overlap
-        ctx.beginPath();
-        ctx.arc(f.x, f.head, (f.size + 1) * scale, 0, 7);
-        ctx.fill();
-      }
-      const chosen = Math.abs(at - i) < 0.5;
-      const settled = f.seeds - (i === n - 1 ? fresh : 0);
-      let shade = -1;
-      for (let k = 0; k < f.seeds; k++) {
-        const r = pitch * Math.sqrt(k + 0.4) * scale;
-        const a = k * SPIRAL + i;
-        const landed = k < settled ? 1 : easeOut(turnOf(arrived, k - settled, fresh, 0.5));
-        const next = Math.floor((k / f.seeds) * 12);
-        if (next !== shade) {
-          shade = next;
-          ctx.fillStyle = (chosen ? palette.today : palette.petal)(shade / 11);
-        }
-        if (landed < 1) ctx.globalAlpha = landed;
-        ctx.beginPath();
-        ctx.arc(f.x + r * Math.cos(a), f.head + r * Math.sin(a) - (1 - landed) * 90, pitch * 0.79 * scale, 0, 7);
-        ctx.fill();
-        if (landed < 1) ctx.globalAlpha = 1;
-      }
+  update(model, palette, options) {
+    const previous = this.plan?.picture ?? this.plan?.previous;
+    super.update(model, palette, options);
+    const { plan } = this;
+    if (previous) {
+      plan.previous = previous; // stays up until the new one is ready
+      this.render();
+    }
+    const recipe = [this.w, this.h, plan.foot, plan.sun, palette.paint, Array.from(plan.top, Math.round), plan.bars];
+    keptPicture(`${this.constructor.how.painter.name}/${model.range}`, recipe, () => this.constructor.picture(plan, palette, 2)).then((picture) => {
+      if (this.plan !== plan) return;
+      plan.picture = picture;
+      this.wake();
     });
   }
+
+  // The painting runs on under the buttons and figures, but only the land itself is a way back in time.
+  point(x, y) {
+    if (y > 46 && y < this.plan.foot + 30) super.point(x, y);
+    else this.look(null);
+  }
+
+  tick(now) {
+    if (this.plan.picture) return super.tick(now);
+    this.running = false;
+  }
+
+  static paint(ctx, plan, palette, { built, at, arrived }) {
+    const { w, h, top, picture, previous, stops, flecks, marks, markY } = plan;
+    const whole = (image) => ctx.drawImage(image, 0, 0, w, h);
+    const last = at >= stops.length - 1;
+    const x = last ? w : along(stops, at, (s) => s.x);
+    ctx.fillStyle = palette.ground;
+    ctx.fillRect(0, 0, w, h);
+    if (palette.land) {
+      ctx.fillStyle = palette.land;
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      top.forEach((y, i) => ctx.lineTo(i, y));
+      ctx.lineTo(w, h);
+      ctx.fill();
+    }
+    if (previous && (built < 1 || !picture)) whole(previous);
+    if (picture && last) whole(picture);
+    else if (picture) {
+      if (built === 1) { // what hasn't happened yet stays a faint sketch
+        ctx.globalAlpha = 0.24;
+        whole(picture);
+      }
+      const k = picture.width / w;
+      const slice = (from, to, alpha) => {
+        const [a, b] = [Math.max(0, Math.round(from)), Math.min(w, Math.round(to))];
+        if (b <= a) return;
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(picture, a * k, 0, (b - a) * k, picture.height, a, 0, b - a, h);
+      };
+      const wet = built < 1 ? 60 : 20; // the brush's soft edge
+      slice(0, x - wet / 2, 1);
+      for (let i = 1; i < wet; i += 2) slice(x - wet / 2 + i - 1, x - wet / 2 + i + 1, 1 - easeInOut(i / wet));
+      ctx.globalAlpha = 1;
+      if (built === 1) {
+        ctx.beginPath();
+        ctx.arc(x, along(top, x, (y) => y), 5.5, 0, 7);
+        ctx.fillStyle = palette.ink;
+        ctx.strokeStyle = palette.ground;
+        ctx.lineWidth = 2.5;
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    if (picture && last) { // a fleck of paint for each new citation
+      ctx.fillStyle = palette.fleck;
+      flecks.forEach((f, i) => {
+        const size = pop(turnOf(arrived, i, flecks.length)) * f.r;
+        if (size <= 0) return;
+        ctx.beginPath();
+        ctx.ellipse(f.x, f.y, size * 1.12, size * 0.9, f.turn, 0, 7);
+        ctx.fill();
+      });
+    }
+    writeMarks(ctx, marks, markY, palette.mainFont, palette.onDeepSoft ?? palette.muted);
+  }
 }
+
+// Somewhere for the sun: clear of the number, over the land, and as near to today as fits.
+function openSky(top, w, corner, r) {
+  let best = { score: -Infinity };
+  for (let x = r + 12; x <= w - r - 8; x += 6) {
+    const roof = x - r < CORNER.width ? corner + r + 4 : corner - 62 + r;
+    const room = top[Math.round(x)] - roof;
+    const score = Math.min(room, r * 1.5) + x * 0.12;
+    if (score > best.score) best = { score, x, y: roof + Math.max(0, Math.min(room - r * 0.7, 90)) * 0.34 };
+  }
+  return { x: best.x, y: best.y };
+}
+
+// Paintings are kept between visits, one per style and range, so only a new count needs painting.
+async function keptPicture(slot, recipe, make) {
+  let hash = 7;
+  for (const letter of JSON.stringify(recipe)) hash = (Math.imul(hash, 31) + letter.charCodeAt(0)) | 0;
+  const url = `https://pictures.invalid/${slot}?${hash >>> 0}`;
+  let shelf = null;
+  try {
+    shelf = await caches.open('pictures');
+    const kept = await shelf.match(url);
+    if (kept) return await createImageBitmap(await kept.blob());
+  } catch { /* paint it again */ }
+  await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve))); // the number shows first
+  const canvas = make();
+  canvas.toBlob(async (blob) => {
+    try {
+      await shelf?.delete(url, { ignoreSearch: true });
+      await shelf?.put(url, new Response(blob));
+    } catch { /* no room: it is painted again next time */ }
+  }, 'image/webp', 0.94);
+  return canvas;
+}
+
+class WatercolorScene extends PaintedScene { static how = { painter: watercolor, lead: 34, radius: 25, soft: 2 }; }
+class InkScene extends PaintedScene { static how = { painter: ink, lead: 62, radius: 45, soft: 8, inset: 40, clear: 34 }; }
+class OilScene extends PaintedScene { static how = { painter: oil, lead: 42, radius: 40, soft: 5 }; }
+class PrintScene extends PaintedScene { static how = { painter: print, lead: 40, radius: 72, bars: 10 }; }
 
 /* Simple: one line, labelled where it starts and where it is now */
 
@@ -551,146 +642,6 @@ class SimpleScene extends Scene {
     ctx.lineWidth = 3;
     ctx.strokeStyle = palette.ground;
     ctx.stroke();
-  }
-}
-
-/* Summit: the total is the mountain. Every band of colour is the same number of
-   citations, and the next peak is the next one of those. */
-
-class SummitScene extends Scene {
-  static plan(model, w, h) {
-    const line = lineOf(model);
-    const { count } = model;
-    const values = line.map((p) => p.v);
-    const least = model.range === 'all' ? 0 : Math.min(...values);
-    const most = Math.max(...values);
-    // With no change yet, the next peak is the next milestone.
-    const flat = most === least;
-    const step = flat ? nextMilestone(count) - count : niceStep(most - least, 6);
-    const low = flat ? count - 2 * step : Math.floor(least / step) * step;
-    const next = flat ? count + step : (Math.floor(most / step) + 1) * step;
-    const peak = w * 0.73;
-    const start = line[0].t;
-    const span = Math.max(1, line.at(-1).t - start);
-    const x = (t) => ((t - start) / span) * peak;
-    const floor = h - 26;
-    const y = climb([...line.map((p) => ({ x: x(p.t), v: p.v })), { x: 0, v: low }, { x: w, v: next }], { floor, top: 44 });
-    const ridge = line.map((p) => ({ x: x(p.t), y: y(p.v) }));
-
-    const pace = pacePerDay(model.points);
-    const ahead = Math.min(w - 30, Math.max(peak + 52, pace > 0 ? x(line.at(-1).t + ((next - count) / pace) * DAY_MS) : w));
-    const levels = [];
-    for (let v = low + step; v < next; v += step) {
-      const i = line.findIndex((p) => p.v >= v);
-      const [a, b] = [line[Math.max(0, i - 1)], line[Math.max(0, i)]];
-      const t = between(a.t, b.t, b.v > a.v ? (v - a.v) / (b.v - a.v) : 0); // where the ridge crosses it
-      const level = { v, y: y(v), x: i > 0 ? x(t) : 0, date: (model.range === 'all' ? inMonth : shortDate)(b.t) };
-      // Name a level only where there is open sky beside it.
-      level.named = level.x > 78 && !(level.y < CORNER.height + 24 && level.x - 74 < CORNER.width) && !(levels.at(-1)?.named && levels.at(-1).y - level.y < 32);
-      levels.push(level);
-    }
-    return { w, h, ridge, levels, growing: pace > 0, next: { x: ahead, y: y(next), text: formatCount(next) }, floor, marks: dateMarks(start, line.at(-1).t, x, 18, peak + 20), stops: lineStops(line, x, count) };
-  }
-
-  static paint(ctx, plan, palette, { built, at }) {
-    const { w, h, ridge, levels, next, floor } = plan;
-    const rise = easeOut(built);
-    const up = (y) => floor - (floor - y) * rise;
-    const named = clamp(built * 3 - 2);
-    const top = ridge.at(-1);
-
-    ctx.fillStyle = palette.sun; // rising behind today
-    ctx.beginPath();
-    ctx.arc(top.x + 4, up(top.y) + 34, Math.min(92, top.y + 30) * rise, 0, 7);
-    ctx.fill();
-
-    // The next peak, still in the haze
-    ctx.fillStyle = palette.ghost;
-    ctx.beginPath();
-    ctx.moveTo(top.x - 60, h);
-    ctx.lineTo(next.x, up(next.y));
-    ctx.lineTo(next.x + 18, up(next.y + 34));
-    ctx.lineTo(next.x + 34, up(next.y + 46));
-    ctx.lineTo(w + 40, up(next.y + 120));
-    ctx.lineTo(w + 40, h);
-    ctx.fill();
-
-    // The mountain, a band of colour per level, with its far side in shadow
-    const drop = h - top.y;
-    const flank = [[0.05, 0.10], [0.16, 0.24], [0.22, 0.38], [0.36, 0.56], [0.44, 0.74], [0.60, 1.02]].map(([dx, dy]) => [top.x + dx * drop * 0.62, top.y + dy * drop]);
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(0, h);
-    for (const p of ridge) ctx.lineTo(p.x, up(p.y));
-    for (const [x, y] of flank) ctx.lineTo(x, up(y));
-    ctx.lineTo(flank.at(-1)[0], h);
-    ctx.clip();
-    const bands = levels.length + 1;
-    for (let i = bands - 1; i >= 0; i--) {
-      ctx.fillStyle = i === bands - 1 && bands > 1 ? palette.snow : palette.band(bands > 2 ? i / (bands - 2) : 0.5);
-      ctx.fillRect(0, i === bands - 1 ? 0 : up(levels[i].y), w, h);
-    }
-    ctx.fillStyle = palette.shadow;
-    ctx.beginPath();
-    ctx.moveTo(top.x, up(top.y));
-    for (const [dx, dy] of [[-0.03, 0.14], [0.05, 0.26], [0, 0.42], [0.10, 0.6], [0.06, 0.8], [0.16, 1.02]]) ctx.lineTo(top.x + dx * drop * 0.5, up(top.y + dy * drop));
-    ctx.lineTo(w, h);
-    ctx.lineTo(w, 0);
-    ctx.fill();
-    ctx.restore();
-    ctx.fillStyle = palette.deep;
-    ctx.fillRect(0, floor, w, h - floor);
-    writeMarks(ctx, plan.marks, h - 8, palette.mainFont, palette.onDeepSoft);
-
-    // The way there, and what you passed on the way up
-    ctx.globalAlpha = named;
-    ctx.strokeStyle = palette.muted;
-    ctx.lineWidth = 2;
-    ctx.lineCap = 'round';
-    ctx.setLineDash([0.5, 6]);
-    ctx.beginPath();
-    if (plan.growing) {
-      ctx.moveTo(top.x + 6, up(top.y) - 2);
-      ctx.lineTo(next.x - 2, up(next.y) - 3);
-    }
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = palette.ink;
-    ctx.font = `600 12px ${palette.mainFont}`;
-    ctx.textAlign = 'center';
-    ctx.fillText(next.text, Math.min(next.x, w - 24), up(next.y) - 9);
-    ctx.textAlign = 'right';
-    const x = along(ridge, at, (p) => p.x);
-    const y = up(along(ridge, at, (p) => p.y));
-    for (const level of levels) {
-      if (!level.x) continue;
-      ctx.fillStyle = palette.ink;
-      ctx.beginPath();
-      ctx.arc(level.x, up(level.y), 3, 0, 7);
-      ctx.fill();
-      // Step aside for the flag.
-      if (!level.named || (x > level.x - 86 && x < level.x && y > up(level.y) - 4 && y < up(level.y) + 66)) continue;
-      ctx.font = `700 14px ${palette.numberFont}`;
-      ctx.fillText(formatCount(level.v), level.x - 9, up(level.y) - 15);
-      ctx.font = `12px ${palette.mainFont}`;
-      ctx.fillStyle = palette.muted;
-      ctx.fillText(level.date, level.x - 9, up(level.y) - 1);
-    }
-    ctx.globalAlpha = 1;
-
-    // Your flag: at today's height, or wherever you point
-    ctx.strokeStyle = palette.ink;
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(x, y + 1);
-    ctx.lineTo(x, y - 34);
-    ctx.stroke();
-    ctx.fillStyle = palette.flag;
-    ctx.beginPath();
-    ctx.moveTo(x + 1, y - 35);
-    ctx.lineTo(x + 25, y - 27);
-    ctx.lineTo(x + 1, y - 19);
-    ctx.fill();
   }
 }
 
@@ -785,221 +736,6 @@ class PosterScene extends Scene {
       ctx.fillText(r.date, r.wide + 7, r.y);
       ctx.restore();
     });
-  }
-}
-
-/* Arcade: a staircase, one column per stretch of time, and you on top of it */
-
-// Pixel art, one character per pixel.
-const DIGITS = {
-  0: '01110 10001 10011 10101 11001 10001 01110', 1: '00100 01100 00100 00100 00100 00100 01110', 2: '01110 10001 00001 00110 01000 10000 11111',
-  3: '11110 00001 00001 01110 00001 00001 11110', 4: '00010 00110 01010 10010 11111 00010 00010', 5: '11111 10000 11110 00001 00001 10001 01110',
-  6: '01110 10000 10000 11110 10001 10001 01110', 7: '11111 00001 00010 00100 01000 01000 01000', 8: '01110 10001 10001 01110 10001 10001 01110',
-  9: '01110 10001 10001 01111 00001 00001 01110', ',': '00 00 00 00 00 01 10', '+': '000 000 010 111 010 000 000'
-};
-const SCHOLAR = ['hhhhhhhhhhh', '..hhhhhhh.c', '..sssssss.c', '..skssskscc', '..sssssss..', '...sssss...', '.rrrrwrrrr.', '.rrrrwrrrr.', '.srrrwrrrs.', '..rrrrrrr..', '...kk.kk...'];
-const COIN = ['.ooo.', 'oyyyo', 'oywyo', 'oywyo', 'oyyyo', '.ooo.'];
-
-function pixels(ctx, rows, x, y, unit, colorOf) {
-  rows.forEach((row, j) => [...row].forEach((dot, i) => {
-    const color = colorOf(dot);
-    if (!color) return;
-    ctx.fillStyle = color;
-    ctx.fillRect(x + i * unit, y + j * unit, unit + 0.2, unit + 0.2);
-  }));
-}
-const pixelText = (text) => [...text].filter((ch) => DIGITS[ch]).map((ch) => DIGITS[ch].split(' '));
-const pixelWidth = (glyphs) => glyphs.reduce((sum, g) => sum + g[0].length + 1, -1);
-function writePixels(ctx, text, x, y, unit, color) {
-  for (const glyph of pixelText(text)) {
-    pixels(ctx, glyph, x, y, unit, (dot) => dot === '1' && color);
-    x += (glyph[0].length + 1) * unit;
-  }
-}
-
-class ArcadeScene extends Scene {
-  static plan(model, w, h) {
-    const { points, range, count, base = count } = model;
-    const parts = splitInto(points, range, { 180: 13, all: 16 }[range] ?? 10);
-    const n = parts.length;
-    const wide = Math.min(30, Math.floor((w - 44) / n));
-    const tall = Math.round(wide / 2);
-    const left = n > 5 ? 14 : w - 30 - n * wide;
-    const floor = h - 24;
-    const columns = parts.map((p, i) => ({ ...p, v: p.to, x: left + i * wide }));
-    const y = climb(columns, { floor: floor - tall, top: 132, zero: range === 'all', corner: 132 });
-    for (const c of columns) {
-      c.blocks = Math.max(1, Math.floor((floor - y(c.v)) / tall + 0.01));
-      c.y = floor - c.blocks * tall;
-    }
-    const digits = formatCount(count);
-    const x = (t) => left + (n * wide * (t - parts[0].start)) / (parts[n - 1].end - parts[0].start);
-    return {
-      w, h, columns, wide, tall, floor, digits,
-      unit: Math.min(8, Math.floor((w - 40) / pixelWidth(pixelText(digits)))),
-      won: count - base,
-      marks: dateMarks(parts[0].start, parts[n - 1].end, x, 18, w - 18),
-      stops: columns.map((c) => ({ x: c.x + wide / 2, count: c.to, lines: [betweenDays(c.start, c.end), gainText(c.gain)] }))
-    };
-  }
-
-  static paint(ctx, plan, palette, { built, at, arrived, shown }) {
-    const { w, h, columns, wide, tall, floor, unit, won } = plan;
-    // Stars by night, clouds by day
-    if (palette.night) {
-      for (let i = 0; i < 44; i++) {
-        const size = i % 4 ? 2 : 4;
-        ctx.fillStyle = palette.speck;
-        ctx.globalAlpha = 0.35 + 0.65 * speckle(i, 3);
-        ctx.fillRect(Math.floor(speckle(i) * (w / 4)) * 4, Math.floor(speckle(i, 9) * (h / 4 - 20)) * 4, size, size);
-      }
-      ctx.globalAlpha = 1;
-    } else {
-      const clear = 18 + pixelWidth(pixelText(plan.digits)) * unit < w - 110;
-      for (const [x, y, u] of [[18, 150, 5], [118, 118, 4], ...(clear ? [[w - 92, 34, 5]] : [])]) pixels(ctx, ['...###....', '.######.#.', '##########'], x, y, u, (dot) => dot === '#' && palette.speck);
-    }
-
-    writePixels(ctx, formatCount(shown), 18 + unit * 0.5, 14 + unit * 0.5, unit, palette.echo);
-    writePixels(ctx, formatCount(shown), 18, 14, unit, palette.ink);
-
-    columns.forEach((c, i) => {
-      const drop = easeOut(turnOf(built, i, columns.length, 0.35));
-      if (!drop) return;
-      ctx.globalAlpha = 0.3 + 0.7 * clamp(at - i + 1);
-      for (let row = 0; row < c.blocks; row++) {
-        const y = Math.round(between(-tall * (c.blocks - row), c.y + row * tall, drop));
-        const cap = row === 0;
-        ctx.fillStyle = cap ? palette.cap : palette.brick;
-        ctx.fillRect(c.x, y, wide, tall);
-        ctx.fillStyle = cap ? palette.edge : palette.lit;
-        ctx.fillRect(c.x, y, wide, 2);
-        ctx.fillStyle = palette.dim;
-        ctx.fillRect(c.x, y + tall - 2, wide, 2);
-        ctx.fillRect(c.x + ((c.blocks - row) % 2 ? wide / 2 : wide) - 2, y, 2, tall);
-      }
-    });
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = palette.deep;
-    ctx.fillRect(0, floor, w, h - floor);
-    writeMarks(ctx, plan.marks, h - 7, palette.mainFont, palette.onDeepSoft);
-
-    // You, hopping from step to step
-    const hop = Math.sin(Math.PI * (at % 1)) * 12;
-    const u = 2.5;
-    const x = along(columns, at, (c) => c.x) + wide / 2;
-    const y = along(columns, at, (c) => c.y) - hop;
-    const landing = built === 1 && arrived < 1;
-    const bounce = landing ? Math.abs(Math.sin(arrived * Math.PI * 4)) * 7 : 0;
-    const top = y - SCHOLAR.length * u - bounce;
-    const inks = { h: palette.hat, s: palette.skin, k: palette.eye, r: palette.robe, w: palette.shine, c: palette.coin };
-    pixels(ctx, SCHOLAR, x - 5.5 * u, top, u, (dot) => inks[dot]);
-
-    // New citations: a coin each, up to eight, then the total won
-    if (!won || built < 1) return;
-    if (landing && won > 0) {
-      const coins = Math.min(8, won);
-      for (let i = 0; i < coins; i++) {
-        const life = turnOf(arrived, i, coins, 0.35);
-        if (life <= 0 || life >= 1) continue;
-        ctx.globalAlpha = 1 - life ** 4;
-        pixels(ctx, COIN, x - 5 + ((i % 3) - 1) * 16, top - 8 - easeOut(life) * 34, 2.2, (dot) => ({ o: palette.coinEdge, y: palette.coin, w: palette.shine })[dot]);
-      }
-      ctx.globalAlpha = 1;
-    } else if (at > columns.length - 1.02 && won > 0) {
-      const text = formatChange(won);
-      const size = pixelWidth(pixelText(text)) * 2.5;
-      const left = Math.min(w - size - 10, x - size / 2);
-      writePixels(ctx, text, left + 1.5, top - 24.5, 2.5, palette.coinEdge);
-      writePixels(ctx, text, left, top - 26, 2.5, palette.coin);
-    }
-  }
-}
-
-/* City: a tower for each stretch of time, as tall as your total by then, with a lit
-   window for every citation that stretch added */
-
-class CityScene extends Scene {
-  static plan(model, w, h) {
-    const { points, range, count, base = count } = model;
-    const parts = splitInto(points, range, { 180: 13, all: 16 }[range] ?? 10);
-    const n = parts.length;
-    const wide = Math.min(64, w / n);
-    const left = w - n * wide;
-    const floor = h - 26;
-    const towers = parts.map((p, i) => ({ ...p, v: p.to, x: left + i * wide }));
-    const y = climb(towers, { floor: floor - (range === 'all' ? 26 : 40), top: 74, zero: range === 'all', corner: CORNER.height + 16 });
-    for (const t of towers) t.y = y(t.v);
-
-    const gains = parts.map((p) => Math.max(0, p.gain));
-    if (points.every((p) => p.v === count)) gains[n - 1] = count; // nothing to compare yet, so light them all
-    // Windows as large as they can be while every citation still gets one.
-    const grid = (pitch) => towers.map((t) => ({ across: Math.max(1, Math.floor((wide - 3) / pitch)), down: Math.max(1, Math.floor((floor - t.y - 9) / (pitch * 1.15))) }));
-    const holds = (pitch) => grid(pitch).every((g, i) => g.across * g.down >= gains[i] * 1.2);
-    const pitch = [11, 10, 9, 8, 7, 6.2, 5.4].find(holds) ?? 5.4;
-    const grids = grid(pitch);
-    const fullest = Math.max(...grids.map((g, i) => gains[i] / (g.across * g.down)));
-    const per = PER_DOT.find((p) => p >= fullest) ?? Math.ceil(fullest);
-    towers.forEach((t, i) => {
-      const { across, down } = grids[i];
-      const inset = (wide - across * pitch) / 2;
-      const lit = gains[i] ? Math.max(1, Math.round(gains[i] / per)) : 0;
-      t.windows = Array.from({ length: across * down }, (_, k) => ({ x: t.x + inset + (k % across) * pitch + pitch * 0.2, y: t.y + 8 + Math.floor(k / across) * pitch * 1.15, order: speckle(k + 1, i + 1) }))
-        .sort((a, b) => a.order - b.order); // the first ones are lit
-      t.lit = lit;
-      t.roof = Math.floor(speckle(i, 5) * 4);
-    });
-    const x = (t) => left + (n * wide * (t - parts[0].start)) / (parts[n - 1].end - parts[0].start);
-    return {
-      w, h, towers, wide, floor, pitch,
-      fresh: Math.min(towers[n - 1].lit, Math.max(0, Math.round((count - base) / per))),
-      marks: dateMarks(parts[0].start, parts[n - 1].end, x, 18, w - 18),
-      stops: towers.map((t) => ({ x: t.x + wide / 2, count: t.to, lines: [betweenDays(t.start, t.end), gainText(t.gain)] }))
-    };
-  }
-
-  static paint(ctx, { w, h, towers, wide, floor, pitch, fresh, marks }, palette, { built, at, arrived }) {
-    const n = towers.length;
-    const sky = ctx.createLinearGradient(0, 0, 0, floor);
-    sky.addColorStop(0, palette.ground);
-    sky.addColorStop(1, palette.horizon);
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, w, h);
-    if (palette.night) {
-      ctx.fillStyle = palette.muted;
-      for (let i = 0; i < 40; i++) {
-        ctx.globalAlpha = 0.25 + 0.5 * speckle(i, 2);
-        ctx.fillRect(speckle(i) * w, speckle(i, 7) * h * 0.6, 1.5, 1.5);
-      }
-      ctx.globalAlpha = 1;
-    }
-    towers.forEach((t, i) => {
-      const rise = easeOut(turnOf(built, i, n));
-      const sink = (1 - rise) * (floor - t.y);
-      const seen = clamp(at - i + 1);
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, 0, w, floor);
-      ctx.clip();
-      ctx.translate(0, sink);
-      ctx.globalAlpha = 0.25 + 0.75 * seen;
-      ctx.fillStyle = i % 2 ? palette.tower : palette.towerToo;
-      ctx.fillRect(t.x, t.y, wide + 0.4, floor - t.y);
-      const middle = t.x + wide / 2;
-      if (t.roof === 1) ctx.fillRect(middle - 0.75, t.y - 15, 1.5, 16);
-      if (t.roof === 2) ctx.fillRect(t.x + wide * 0.2, t.y - 4, wide * 0.6, 5);
-      if (t.roof === 3) ctx.fillRect(t.x + wide * 0.58, t.y - 6, wide * 0.24, 7);
-      const chosen = Math.abs(at - i) < 0.5;
-      const old = i === n - 1 ? t.lit - fresh : t.lit;
-      const isOn = (k) => k < t.lit && seen > 0.5 && (k < old || turnOf(arrived, k - old, fresh, 0.2) === 1);
-      for (const on of [false, true]) {
-        ctx.fillStyle = on ? (chosen ? palette.bright : palette.glow) : palette.dark;
-        t.windows.forEach((win, k) => { if (isOn(k) === on) ctx.fillRect(win.x, win.y, pitch * 0.62, pitch * 0.7); });
-      }
-      ctx.restore();
-    });
-    ctx.fillStyle = palette.deep;
-    ctx.fillRect(0, floor, w, h - floor);
-    writeMarks(ctx, marks, h - 8, palette.mainFont, palette.onDeepSoft);
   }
 }
 
@@ -1203,8 +939,8 @@ class TickerScene extends Scene {
 }
 
 const SCENES = {
-  bloom: BloomScene, garden: GardenScene, simple: SimpleScene, summit: SummitScene, poster: PosterScene,
-  arcade: ArcadeScene, city: CityScene, journal: JournalScene, ticker: TickerScene
+  bloom: BloomScene, watercolor: WatercolorScene, ink: InkScene, oil: OilScene, print: PrintScene,
+  simple: SimpleScene, poster: PosterScene, journal: JournalScene, ticker: TickerScene
 };
 
 /* A whole card with its number, for saved pictures and the settings gallery */
@@ -1216,7 +952,8 @@ function paintCard(style, ctx, width, height, model, palette) {
   const place = (x, y, wide, tall) => {
     ctx.save();
     ctx.translate(x, y);
-    const plan = Style.plan(model, wide, tall, palette);
+    const plan = Style.plan({ ...model, card: true }, wide, tall, palette);
+    if (Style.picture) plan.picture = Style.picture(plan, palette, width / w);
     Style.paint(ctx, plan, palette, { built: 1, at: plan.stops.length - 1, arrived: 1, landed: model.count, shown: model.count });
     ctx.restore();
     return plan;
@@ -1254,13 +991,9 @@ function paintCard(style, ctx, width, height, model, palette) {
     place(20, 104, w - 40, h - 112);
   } else {
     if (style === 'simple' || style === 'ticker') place(20, 112, w - 40, h - 126);
-    else if (style === 'arcade') place(0, 10, w, h - 10);
     else place(0, 0, w, h);
-    if (style === 'arcade') write('CITATIONS', 18, 100, `700 11px ${palette.mainFont}`, palette.muted);
-    else {
-      number(58, 18, 66);
-      write('citations', 20, 88, small, palette.muted);
-    }
+    number(58, 18, 66);
+    write('citations', 20, 88, small, palette.muted);
   }
   ctx.restore();
 }

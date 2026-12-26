@@ -86,8 +86,8 @@ for (const name of Object.keys(THEMES)) {
 
 function paintSwatches() {
   for (const button of $('themes').children) {
-    const palette = paletteFor({ theme: button.dataset.theme }, darkMode.matches);
-    for (const [name, color] of [['g', palette.ground], ['o', palette.today(0.4)], ['l', palette.petal(0.1)]]) {
+    const palette = paletteFor({ theme: button.dataset.theme }, darkMode.matches, 'bloom');
+    for (const [name, color] of [['g', palette.ground], ['o', palette.old(0.9)], ['l', palette.lit(1)]]) {
       button.style.setProperty(`--${name}`, color);
     }
   }
@@ -123,13 +123,25 @@ for (const [name, { name: title, note }] of Object.entries(STYLES)) {
   $('styles').append(button);
 }
 
+// One card a frame, round and round until all are up to date, so the sliders never stutter.
+let unpainted = 0;
+let nextCard = 0;
+
 function paintStyles() {
   if (!sample) return;
-  for (const button of $('styles').children) {
-    const { style } = button.dataset;
-    button.setAttribute('aria-pressed', String(style === appearance.style));
-    paintCard(style, button.firstElementChild.getContext('2d'), PREVIEW.w, PREVIEW.h, sample, lookFor(style));
-  }
+  const cards = $('styles').children;
+  for (const card of cards) card.setAttribute('aria-pressed', String(card.dataset.style === appearance.style));
+  if (!unpainted) requestAnimationFrame(paintNext);
+  unpainted = cards.length;
+}
+
+function paintNext() {
+  const card = $('styles').children[nextCard];
+  const { style } = card.dataset;
+  paintCard(style, card.firstElementChild.getContext('2d'), PREVIEW.w, PREVIEW.h, sample, lookFor(style));
+  nextCard = (nextCard + 1) % $('styles').children.length;
+  unpainted--;
+  if (unpainted) requestAnimationFrame(paintNext);
 }
 
 document.addEventListener('appearance', () => { paintSwatches(); paintStyles(); });

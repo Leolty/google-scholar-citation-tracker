@@ -100,7 +100,6 @@ const darkMode = matchMedia('(prefers-color-scheme: dark)');
 const MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
 const STYLE_FONTS = {
   journal: "Charter, 'Bitstream Charter', Cambria, Georgia, serif",
-  arcade: MONO,
   ticker: MONO
 };
 let appearance;
@@ -115,14 +114,21 @@ function lookFor(style) {
 }
 const currentPalette = () => lookFor(appearance.style);
 
+// Dresses the page in a style.
+function wear(style, palette) {
+  const page = document.documentElement;
+  page.dataset.style = style;
+  page.toggleAttribute('data-painted', Boolean(palette.paint));
+  for (const name of ['ground', 'raised', 'ink', 'muted', 'stroke', 'wash', 'deep', 'onDeep', 'onDeepSoft', 'up', 'down']) {
+    page.style.setProperty(`--${name}`, palette[name] ?? '');
+  }
+}
+
 function useAppearance(data) {
   appearance = { ...data, tuning: themeTuning(data), style: styleOf(data) };
   const style = document.documentElement.style;
   const palette = currentPalette();
-  document.documentElement.dataset.style = appearance.style;
-  for (const name of ['ground', 'raised', 'ink', 'muted', 'stroke', 'wash', 'deep', 'onDeep', 'onDeepSoft', 'up', 'down']) {
-    style.setProperty(`--${name}`, palette[name] ?? '');
-  }
+  wear(appearance.style, palette);
   for (const type of ['main', 'number']) {
     loadFont(fontName(type, data[`${type}Font`]));
     style.setProperty(`--${type}-font`, palette[`${type}Font`]);

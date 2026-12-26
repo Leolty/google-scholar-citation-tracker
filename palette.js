@@ -18,14 +18,14 @@ function hexToOklch(hex) {
 }
 
 // Every style has ground, raised, ink, muted, stroke and wash. Styles whose picture
-// runs on under the figures add deep, onDeep and onDeepSoft. The rest is their own.
-function paletteFor({ theme, hueShift = 0, depth = 100 }, dark, style = 'garden') {
+// runs on under the figures add deep, onDeep and onDeepSoft. Painted styles have paint, the
+// pigments for paint.js, and land, a first coat for the ground. The rest is their own.
+function paletteFor({ theme, hueShift = 0, depth = 100 }, dark, style) {
   const base = hexToOklch(THEMES[theme] || THEMES.amber);
   const h = (base.h + hueShift + 360) % 360;
   const k = (depth / 100) * Math.min(1, base.c / 0.13); // graphite stays grey
   const at = (l, c, hue) => `oklch(${l.toFixed(3)} ${c.toFixed(3)} ${((hue + 360) % 360).toFixed(1)})`;
   const color = (l, c, dh = 0) => at(l, c * k, h + dh);
-  const leaf = (l, c) => at(l, c * k, 128);
   const shade = (100 - depth) / 1000; // depth also nudges the ground lighter or darker
   const cool = h > 110 && h < 265;
   const turn = cool ? 38 : -46; // shadows lean towards the neighbouring deeper hue
@@ -41,50 +41,70 @@ function paletteFor({ theme, hueShift = 0, depth = 100 }, dark, style = 'garden'
             old: (a) => color(0.29 + 0.24 * a, 0.10 + 0.11 * a, turn * (1.05 - 0.25 * a)), year: (a) => (a >= 1 ? lit(0.6) : color(0.27 + 0.40 * a, 0.10 + 0.13 * a, turn * (1.25 - 0.7 * a))) };
     },
 
-    garden: () => (dark
-      ? { ground: color(0.23 + shade, 0.045, turn * 0.4), raised: color(0.31, 0.06, turn * 0.4), ink: color(0.96, 0.03), muted: color(0.80, 0.05),
-          petal: (a) => color(0.44 + 0.34 * a, 0.13 + 0.05 * a, turn * (1 - 1.25 * a)), today: (a) => color(0.80 + 0.12 * a, 0.15 - 0.05 * a, turn * -0.2),
-          stroke: color(0.78, 0.17, turn * -0.2), stem: leaf(0.52, 0.09), leaf: leaf(0.60, 0.11), deep: leaf(0.17, 0.025), onDeep: color(0.96, 0.03), onDeepSoft: color(0.80, 0.04) }
-      : { ground: color(0.955 + shade / 2, 0.034), raised: color(0.90, 0.06), ink: color(0.25, 0.07, turn * 0.8), muted: color(0.42, 0.08, turn * 0.7),
-          petal: (a) => color(0.36 + (cool ? 0.30 : 0.35) * a, 0.12 + 0.09 * a, turn * (1 - 1.25 * a)), today: (a) => color((cool ? 0.48 : 0.56) + 0.12 * a, 0.23, turn * 0.5),
-          stroke: color(0.57, 0.21, turn * 0.4), stem: leaf(0.47, 0.10), leaf: leaf(0.53, 0.12), deep: leaf(0.33, 0.065), onDeep: color(0.97, 0.025), onDeepSoft: color(0.87, 0.05) }),
+    // Transparent washes on white paper. At night, a dark wash with the moon left bare.
+    watercolor: () => {
+      const wash = (l, c, dh) => color(l, c, dh);
+      if (dark) {
+        return { ground: at(0.33, 0.09 * k, 268), land: color(0.20, 0.05, -90), raised: at(0.43, 0.10 * k, 268), ink: '#fbf6ea', muted: '#dcd6e8', deep: color(0.20, 0.05, -90), onDeep: '#fbf6ea', onDeepSoft: '#d3cde0', fleck: '#fff3cf',
+          paint: { paper: 'oklch(0.97 0.01 85)', sky: [at(0.33, 0.10 * k, 268), wash(0.52, 0.13, -80)], sun: 'oklch(0.90 0.05 90)', halo: 'oklch(0.90 0.05 90)', dense: [1.0, 0.7, 0.7, 0.9],
+            washes: [[wash(0.50, 0.12, -110), wash(0.48, 0.12, -70)], [wash(0.50, 0.11, -140), wash(0.50, 0.11, -90)], [wash(0.48, 0.10, -160), wash(0.50, 0.10, -110)], [at(0.40, 0.08 * k, 265), at(0.42, 0.08 * k, 285)]] } };
+      }
+      const paper = 'oklch(0.978 0.011 85)';
+      return { ground: paper, raised: color(0.92, 0.035), ink: color(0.27, 0.06, -120), muted: color(0.42, 0.05, -120), deep: paper, onDeep: color(0.27, 0.06, -120), onDeepSoft: color(0.44, 0.04, -120), fleck: color(0.62, 0.20, -30),
+        paint: { paper, sun: wash(0.72, 0.18, -25), halo: wash(0.86, 0.11, 0), dense: [0.62, 0.62, 0.66, 0.8],
+          washes: [[wash(0.72, 0.13, -2), wash(0.66, 0.14, -62)], [wash(0.58, 0.14, -42), wash(0.55, 0.12, -110)], [wash(0.45, 0.11, -132), wash(0.48, 0.12, -70)], [wash(0.36, 0.09, -155), wash(0.42, 0.11, -102)]] } };
+    },
+
+    // Black ink on rice paper, or gold on indigo. Only the seal takes the theme.
+    ink: () => {
+      const seal = at(0.60, 0.21 * k, h > 55 && h < 110 ? 30 : h);
+      if (dark) {
+        const paper = 'oklch(0.24 0.055 268)';
+        return { ground: paper, raised: 'oklch(0.33 0.06 268)', ink: '#f3e6c4', muted: '#cdbf9a', fleck: 'oklch(0.86 0.115 86)', deep: paper, onDeep: '#f3e6c4', onDeepSoft: '#cdbf9a',
+          paint: { paper, gold: true, ink: 'oklch(0.84 0.115 86)', mist: 'oklch(0.55 0.06 268)', sun: seal } };
+      }
+      const paper = 'oklch(0.955 0.020 88)';
+      return { ground: paper, raised: 'oklch(0.90 0.025 88)', ink: '#1b191d', muted: '#5a554f', fleck: '#1b191d', deep: paper, onDeep: '#1b191d', onDeepSoft: '#5a554f',
+        paint: { paper, ink: 'oklch(0.20 0.012 290)', mist: 'oklch(0.50 0.012 260)', sun: seal } };
+    },
+
+    // Land in your colour under a sky of its opposite.
+    oil: () => {
+      const sky = (dark ? [0.24, 0.29, 0.34, 0.40, 0.47, 0.55] : [0.60, 0.66, 0.71, 0.76, 0.81, 0.86]).map((l, i) => color(l, 0.092, 165 + (i % 3) * 15));
+      const land = (dark ? [0.17, 0.21, 0.26, 0.32, 0.38, 0.46, 0.56] : [0.29, 0.36, 0.45, 0.55, 0.64, 0.72, 0.80]).map((l, i) => color(l, (dark ? 0.07 : 0.12) + 0.012 * i, i * 11 - 52));
+      const underSky = color(dark ? 0.28 : 0.71, 0.08, 175);
+      const underLand = color(dark ? 0.20 : 0.38, 0.10, -45);
+      return { ground: underSky, land: underLand, raised: color(dark ? 0.38 : 0.80, 0.08, 175), ink: dark ? '#ffffff' : color(0.17, 0.05, 190), muted: dark ? '#e8e8f4' : color(0.23, 0.06, 190),
+        deep: color(dark ? 0.18 : 0.30, 0.09, -50), onDeep: '#fff8ea', onDeepSoft: '#fbeeda', fleck: color(0.95, 0.09, 12),
+        paint: { sky, land, underSky, underLand, glow: [0.80, 0.86, 0.90, 0.94, 0.97].map((l, i) => color(l, 0.14 - 0.02 * i, 10 + i * 4)) } };
+    },
+
+    // Three inks: a light one, a strong one and a deep one that prints the type too.
+    print: () => {
+      const warm = dark ? color(0.86, 0.13, 15) : color(0.82, 0.16, 15);
+      const main = dark ? color(0.70, 0.19, -42) : color(0.65, 0.20, -42);
+      if (dark) {
+        const paper = color(0.22, 0.05, 200);
+        return { ground: paper, raised: color(0.32, 0.06, 200), ink: '#f7f0df', muted: '#cfcbd6', deep: paper, onDeep: '#f7f0df', onDeepSoft: '#cfcbd6', fleck: warm,
+          paint: { opaque: true, paper, warm, main, dark: color(0.42, 0.13, 205) } };
+      }
+      const paper = 'oklch(0.955 0.022 90)';
+      const type = color(0.30, 0.10, 190);
+      return { ground: paper, raised: 'oklch(0.90 0.028 90)', ink: type, muted: color(0.42, 0.08, 190), deep: paper, onDeep: type, onDeepSoft: color(0.42, 0.08, 190), fleck: main,
+        paint: { paper, warm, main, dark: color(0.43, 0.13, 190) } };
+    },
 
     simple: () => plain(),
     journal: () => plain(0.52),
-
-    summit: () => {
-      const band = dark ? (a) => color(0.17 + 0.38 * a, 0.05 + 0.08 * a, turn * 0.6 * (1 - a)) : (a) => color(0.31 + 0.41 * a, 0.08 + 0.07 * a, turn * 0.7 * (1 - a));
-      return { band, deep: band(0), onDeep: color(0.97, 0.02), onDeepSoft: color(0.85, 0.05), flag: at(0.64, 0.22, h + 165), shadow: color(0.26, 0.13, turn * 0.5).replace(')', ' / 0.32)'),
-        ...(dark
-          ? { ground: color(0.25 + shade, 0.06, turn * -0.2), raised: color(0.33, 0.07), ink: color(0.96, 0.03), muted: color(0.82, 0.05), sun: color(0.32, 0.075), snow: color(0.93, 0.02), ghost: color(0.40, 0.08) }
-          : { ground: color(0.90 + shade, 0.065, turn * -0.3), raised: color(0.85, 0.08), ink: color(0.24, 0.07, turn * 0.7), muted: color(0.38, 0.08, turn * 0.5), sun: color(0.965, 0.045), snow: color(0.99, 0.008), ghost: color(0.82, 0.075, turn * -0.2) }) };
-    },
 
     poster: () => (dark
       ? { ground: color(0.27, 0.09, turn * 0.3), raised: color(0.34, 0.10, turn * 0.3), ink: color(0.97, 0.03), muted: color(0.82, 0.07), row: (a) => color(0.58 + 0.07 * a, 0.15, turn * 0.6 * (1 - a)), now: color(0.93, 0.07, turn * -0.3) }
       : { ground: color(cool ? 0.675 : 0.705, 0.18, turn * 0.25), raised: color(0.77, 0.14, turn * 0.3), ink: color(0.08, 0.03, turn), muted: color(0.265, 0.08, turn), row: (a) => color(0.28 + 0.10 * a, 0.11 + 0.04 * a, turn * (1 - 0.35 * a)), now: color(0.995, 0.008) }),
 
-    city: () => ({
-      night: dark, glow: dark ? 'oklch(0.85 0.13 85)' : 'oklch(0.88 0.13 88)', bright: 'oklch(0.97 0.09 95)', onDeep: color(0.97, 0.02), onDeepSoft: color(0.84, 0.05),
-      ...(dark
-        ? { ground: color(0.20 + shade, 0.05, turn * 0.2), horizon: color(0.47, 0.13, turn * 0.5), raised: color(0.30, 0.07), ink: color(0.97, 0.03), muted: color(0.83, 0.05), tower: color(0.155, 0.035, turn * 0.2), towerToo: color(0.185, 0.04, turn * 0.2), dark: color(0.25, 0.045, turn * 0.2), deep: color(0.11, 0.025, turn * 0.2) }
-        : { ground: color(0.92 + shade / 2, 0.045), horizon: color(0.77, 0.13, turn * 0.5), raised: color(0.86, 0.07), ink: color(0.24, 0.07, turn * 0.6), muted: color(0.39, 0.09, turn * 0.5), tower: color(0.30, 0.08, turn * 0.5), towerToo: color(0.34, 0.09, turn * 0.5), dark: color(0.40, 0.095, turn * 0.5), deep: color(0.20, 0.055, turn * 0.5) })
-    }),
-
     // A trading terminal is dark at any hour.
     ticker: () => ({
       ground: color(0.155, 0.008), raised: color(0.225, 0.015), ink: color(0.96, 0.01), muted: color(0.70, 0.04), stroke: color(0.83, 0.16), grid: color(0.36, 0.02),
       haze: color(0.75, 0.16).replace(')', ' / 0.42)'), hazeEnd: color(0.75, 0.16).replace(')', ' / 0.02)'), up: 'oklch(0.80 0.18 150)', down: 'oklch(0.74 0.16 25)'
-    }),
-
-    arcade: () => ({
-      night: dark,
-      brick: color(dark ? 0.47 : 0.56, 0.16, turn * 0.25), lit: color(dark ? 0.58 : 0.68, 0.16, turn * 0.15), dim: color(dark ? 0.31 : 0.38, 0.11, turn * 0.4),
-      cap: dark ? color(0.80, 0.15) : color(0.36, 0.14, turn * 0.4), edge: dark ? color(0.96, 0.05) : color(0.48, 0.16, turn * 0.3), shine: color(0.97, 0.02), deep: color(dark ? 0.14 : 0.25, 0.06, turn * 0.4), onDeep: color(0.97, 0.02), onDeepSoft: color(0.82, 0.06),
-      coin: 'oklch(0.86 0.17 90)', coinEdge: 'oklch(0.62 0.14 65)', skin: 'oklch(0.86 0.07 65)', eye: 'oklch(0.20 0.02 280)', hat: dark ? color(0.97, 0.02) : 'oklch(0.20 0.02 280)', robe: at(0.62, 0.20, h + 165),
-      ...(dark
-        ? { ground: color(0.20, 0.055, turn * 0.4), raised: color(0.30, 0.08), ink: color(0.97, 0.03), muted: color(0.80, 0.08), echo: color(0.44, 0.15, turn * 0.25), speck: color(0.72, 0.06) }
-        : { ground: color(0.89, 0.06), raised: color(0.83, 0.08), ink: color(0.24, 0.08, turn * 0.5), muted: color(0.37, 0.10, turn * 0.4), echo: color(0.985, 0.02), speck: color(0.965, 0.025) })
     })
   };
 

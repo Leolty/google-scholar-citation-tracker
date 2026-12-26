@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Google Scholar Citation Tracker",
-  "description": "Watch your Google Scholar citations grow, in nine styles from one simple line to a whole city. Total on the toolbar badge.",
-  "version": "3.3.0",
+  "description": "Watch your Google Scholar citations grow, in nine styles from one simple line to a watercolor. Total on the toolbar badge.",
+  "version": "3.4.0",
   "permissions": [
     "alarms",
     "storage"
