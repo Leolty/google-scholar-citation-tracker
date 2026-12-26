@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Google Scholar Citation Tracker",
-  "description": "Fetches Google Scholar total citations and displays it on the extension badge.",
-  "version": "2.1.0",
+  "description": "Tracks your Google Scholar citations over time and shows the total on the toolbar badge.",
+  "version": "3.0.0",
   "permissions": [
     "alarms",
     "storage"

@@ -11,7 +11,7 @@ const DEFAULT_CONFIG = {
 // Function to get the current configuration
 async function getConfig() {
   return new Promise((resolve) => {
-    chrome.storage.local.get(['scholarId', 'updateInterval', 'recordMode', 'historyLength', 'theme', 'themeIntensity', 'themeContrast'], (data) => {
+    chrome.storage.local.get(['scholarId', 'updateInterval', 'recordMode', 'historyLength'], (data) => {
       resolve({
         scholarId: data.scholarId || DEFAULT_CONFIG.scholarId,
         updateInterval: data.updateInterval || DEFAULT_CONFIG.updateInterval,
@@ -20,10 +20,7 @@ async function getConfig() {
         retryDelay: DEFAULT_CONFIG.retryDelay,
         historyLength: (typeof data.historyLength === 'number' && data.historyLength > 0)
           ? data.historyLength
-          : DEFAULT_CONFIG.historyLength,
-        theme: data.theme || 'amber',
-        themeIntensity: data.themeIntensity || 100,
-        themeContrast: data.themeContrast || 100
+          : DEFAULT_CONFIG.historyLength
       });
     });
   });
@@ -88,29 +85,36 @@ async function fetchCitationCount(scholarId) {
   }
 }
 
-// Update badge with count and color based on changes
-// Function to aggregate history to one entry per day (earliest entry for that day)
-function aggregateHistoryByDay(history) {
-  if (!history || history.length === 0) return [];
+const dayKey = (timestamp) => new Date(timestamp).toDateString();
 
-  const aggregated = {}; // Use an object to store the earliest entry for each day
-
-  history.forEach(entry => {
-    const date = new Date(entry.timestamp);
-    // Format date as YYYY-MM-DD for consistent key
-    const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-
-    // If an entry for this date already exists, keep the earliest one
-    if (!aggregated[dateKey] || entry.timestamp < aggregated[dateKey].timestamp) {
-      aggregated[dateKey] = entry;
-    }
-  });
-
-  // Convert the aggregated object back to an array and sort by timestamp
-  const sortedAggregated = Object.values(aggregated).sort((a, b) => a.timestamp - b.timestamp);
-  return sortedAggregated;
+// Returns the history with the new count added, if this mode calls for it.
+// Existing entries are never changed or removed.
+function withNewEntry(history, count, timestamp, recordMode) {
+  const toNumber = (value) => parseInt(String(value).replace(/[^\d]/g, ''), 10);
+  const today = history
+    .filter((entry) => dayKey(entry.timestamp) === dayKey(timestamp))
+    .sort((a, b) => a.timestamp - b.timestamp);
+  if (today.length) {
+    if (recordMode !== 'all') return history;
+    if (toNumber(today[today.length - 1].count) === toNumber(count)) return history;
+  }
+  return [...history, { count, timestamp }].sort((a, b) => a.timestamp - b.timestamp);
 }
 
+// One write at a time, so overlapping updates can't overwrite each other.
+let lastWrite = Promise.resolve();
+function recordCount(count, config) {
+  lastWrite = lastWrite.catch(() => {}).then(async () => {
+    const timestamp = Date.now();
+    const { citationHistory = [] } = await chrome.storage.local.get(['citationHistory']);
+    let history = withNewEntry(citationHistory, count, timestamp, config.recordMode);
+    if (history.length > config.historyLength) history = history.slice(-config.historyLength);
+    await chrome.storage.local.set({ citations: count, lastUpdated: timestamp, citationHistory: history });
+  });
+  return lastWrite;
+}
+
+// Update badge with count and color based on changes
 function updateBadge(count, previousCount) {
   // Set badge text
   chrome.action.setBadgeText({ text: count });
@@ -188,36 +192,8 @@ async function updateCitations(manualUpdate = false) {
       
       // Update badge, storage and history
       updateBadge(count, previousCount);
-      const updateTime = Date.now();
-      chrome.storage.local.set({ citations: count, lastUpdated: updateTime });
-      
-      // Get the config first to check recording mode
-      getConfig().then(config => {
-        // Make sure to create an initial history entry with date checking
-        chrome.storage.local.get(['citationHistory'], (data) => {
-          let history = data.citationHistory || [];
-          const updateTime = Date.now();
-          
-          // Add the new entry
-          history.push({
-            count: count,
-            timestamp: updateTime
-          });
+      await recordCount(count, config);
 
-          // Aggregate history to ensure only one entry per day
-          history = aggregateHistoryByDay(history);
-        
-          // Limit history length
-          const historyLength = config.historyLength; // Maximum entries to keep
-          if (history.length > historyLength) {
-            history = history.slice(-historyLength);
-          }
-          
-          // Save updated history
-          chrome.storage.local.set({ citationHistory: history });
-        });
-      });
-      
       console.log('Citation count updated:', count);
       return { success: true, citations: count };
     } catch (error) {
@@ -252,18 +228,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     updateCitations(true).then(response => {
       console.log('Update completed with response:', response);
       sendResponse(response);
-      // After updating, send a message to the popup to update its UI
-      if (response.success) {
-        // Notify popup if it's open; ignore error if no receiver (popup closed)
-        try {
-          chrome.runtime.sendMessage({ action: 'updateUIAfterFetch' }, () => {
-            // Swallow "Receiving end does not exist" silently
-            void chrome.runtime.lastError;
-          });
-        } catch (_) {
-          // No-op
-        }
-      }
     }).catch(error => {
       console.error('Update failed with error:', error);
       sendResponse({ success: false, error: error.message });
@@ -274,13 +238,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     fetchCitationCount(message.scholarId)
       .then(count => sendResponse({ success: true, citations: count }))
       .catch(error => sendResponse({ success: false, error: error.message }));
-    return true; // Indicate that we will respond asynchronously
-  } else if (message.action === "getStatus") {
-    // Get current status for popup
-    chrome.storage.local.get(
-      ['citations', 'lastUpdated', 'lastError', 'lastErrorTime', 'citationHistory'], 
-      data => sendResponse(data)
-    );
     return true; // Indicate that we will respond asynchronously
   }
 });

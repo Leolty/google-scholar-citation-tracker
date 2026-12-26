@@ -1,0 +1,6 @@
+.DS_Store
+dist/
+# Personal exports and backups never belong in the repo
+*.csv
+citation-tracker-backup*.json
+citation-history*.json
