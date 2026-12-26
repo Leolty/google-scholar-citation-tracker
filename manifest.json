@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Google Scholar Citation Tracker",
-  "description": "Watch your Google Scholar citations bloom: one dot per citation, with your total on the toolbar badge.",
+  "description": "Your Google Scholar citations in six styles, from one simple number to a bloom with a dot for each. Total on the toolbar badge.",
   "version": "3.1.0",
   "permissions": [
     "alarms",

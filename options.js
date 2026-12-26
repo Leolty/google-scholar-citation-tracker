@@ -93,18 +93,94 @@ function paintSwatches() {
   }
 }
 
-// A live bloom of your own citations in the header, so every change shows straight away.
-const preview = new Bloom($('preview'), { hole: 62 });
-async function drawPreview() {
-  const points = toPoints((await getStored(['citationHistory'])).citationHistory || []);
-  const count = points.at(-1)?.v || 900;
-  preview.layout(count, nextMilestone(count));
-  preview.paint(currentPalette());
-  preview.show({ front: count, lit: points.length ? countAt(points, Date.now() - 90 * DAY_MS) : 760 });
+/* Styles: live previews of your own history, in your colour */
+
+const PREVIEW = { w: 220, h: 200 };
+let sample = null;
+
+async function loadSample() {
+  let points = toPoints((await getStored(['citationHistory'])).citationHistory || []);
+  if (points.length < 2) {
+    // Nothing recorded yet, so preview with a made-up history.
+    points = Array.from({ length: 400 }, (_, i) => ({ t: Date.now() - (400 - i) * DAY_MS, v: Math.round(1240 * ((i + 40) / 440) ** 2 + 6 * Math.sin(i)) }));
+  }
+  const count = points.at(-1).v;
+  sample = { points, count, goal: nextMilestone(count), range: '180', buckets: toBuckets(points, '180'), news: null };
+  paintStyles();
 }
-document.addEventListener('appearance', () => { paintSwatches(); preview.paint(currentPalette()); });
+
+for (const [name, { name: title, note }] of Object.entries(STYLES)) {
+  const button = document.createElement('button');
+  button.dataset.style = name;
+  const canvas = document.createElement('canvas');
+  canvas.width = PREVIEW.w * 2;
+  canvas.height = PREVIEW.h * 2;
+  const label = document.createElement('strong');
+  label.textContent = title;
+  const text = document.createElement('span');
+  text.textContent = note;
+  button.append(canvas, label, text);
+  button.addEventListener('click', () => setStored({ popupStyle: name }));
+  $('styles').append(button);
+}
+
+function paintStyles() {
+  if (!sample) return;
+  const { w, h } = PREVIEW;
+  for (const button of $('styles').children) {
+    const style = button.dataset.style;
+    button.setAttribute('aria-pressed', String(style === appearance.style));
+    const palette = lookFor(style);
+    const ctx = button.firstElementChild.getContext('2d');
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    ctx.fillStyle = palette.ground;
+    ctx.fillRect(0, 0, w, h);
+    ctx.save();
+    const number = (size, x, y, align = 'left', weight = 700) => {
+      ctx.fillStyle = palette.ink;
+      ctx.textAlign = align;
+      ctx.font = `${weight} ${size}px ${palette.numberFont}`;
+      ctx.fillText(formatCount(sample.count), x, y);
+    };
+    if (style === 'bloom') {
+      // A sixth of the dots, so they stay visible at this size.
+      const small = Object.fromEntries(['count', 'goal'].map((k) => [k, Math.ceil(sample[k] / Math.max(1, sample.goal / 500))]));
+      const share = small.count / sample.count;
+      const points = sample.points.map((p) => ({ ...p, v: p.v * share }));
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.translate(w - 180, h - 180);
+      BloomScene.paint(ctx, 360, { ...small, points, range: '180', buckets: [{ from: sample.buckets[0].from * share }] }, palette, 88);
+      ctx.setTransform(2, 0, 0, 2, 0, 0);
+      number(24, w / 2, h / 2 + 8, 'center');
+    } else if (style === 'poster') {
+      ctx.translate(8, 14);
+      paintStyle(style, ctx, w - 16, h - 28, sample, palette);
+    } else if (style === 'ridges') {
+      paintStyle(style, ctx, w, h, { ...sample, range: '30', buckets: toBuckets(sample.points, '30') }, palette);
+      number(32, 14, 42);
+    } else if (style === 'journal') {
+      number(38, w / 2, 46, 'center', 400);
+      ctx.translate(14, 62);
+      ctx.scale(0.6, 0.6);
+      paintStyle(style, ctx, (w - 28) / 0.6, (h - 70) / 0.6, { ...sample, range: 'all' }, palette);
+    } else {
+      number(32, 16, 44);
+      const top = style === 'simple' ? 70 : 62;
+      ctx.translate(style === 'simple' ? 0 : 16, top);
+      if (style === 'simple') paintStyle(style, ctx, w, h - top, { ...sample, range: 'all' }, palette);
+      else {
+        ctx.scale(0.54, 0.54);
+        paintStyle(style, ctx, (w - 32) / 0.54, (h - top - 12) / 0.54, sample, palette);
+      }
+    }
+    ctx.restore();
+  }
+}
+
+document.addEventListener('appearance', () => { paintSwatches(); paintStyles(); });
+document.fonts.addEventListener('loadingdone', paintStyles);
 paintSwatches();
-drawPreview();
+loadSample();
 
 for (const id of ['themeHue', 'themeDepth']) {
   $(id).addEventListener('input', () =>

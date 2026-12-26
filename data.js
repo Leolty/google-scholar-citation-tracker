@@ -2,7 +2,7 @@
 
 const SETTING_KEYS = [
   'scholarId', 'updateInterval', 'recordMode', 'historyLength', 'preferredTimeRange',
-  'theme', 'themeSettings', 'themeHueShift', 'themeDepth', 'themeIntensity', 'themeContrast',
+  'popupStyle', 'theme', 'themeSettings', 'themeHueShift', 'themeDepth', 'themeIntensity', 'themeContrast',
   'mainFont', 'numberFont'
 ];
 

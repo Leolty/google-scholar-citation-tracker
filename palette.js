@@ -1,4 +1,4 @@
-// Turns the saved accent into a full palette: a coloured ground, ink, and dot colours.
+// Turns the saved colour into a full palette for each style.
 
 const THEMES = {
   amber: '#f59e0b', azure: '#0ea5e9', emerald: '#059669', amethyst: '#8b5cf6',
@@ -19,7 +19,7 @@ function hexToOklch(hex) {
 
 // old(a): dots by age, 0 (first) to 1 (latest). lit(a): highlighted dots.
 // year(a): a band per year for the all-time view, ending in the highlight colour.
-function paletteFor({ theme, hueShift = 0, depth = 100 }, dark) {
+function paletteFor({ theme, hueShift = 0, depth = 100 }, dark, style = 'bloom') {
   const base = hexToOklch(THEMES[theme] || THEMES.amber);
   const h = (base.h + hueShift + 360) % 360;
   const k = (depth / 100) * Math.min(1, base.c / 0.13); // graphite stays grey
@@ -42,5 +42,28 @@ function paletteFor({ theme, hueShift = 0, depth = 100 }, dark) {
   palette.year = (a) => (a >= 1 ? palette.lit(0.6)
     : dark ? color(0.40 + 0.36 * a, 0.12 + 0.06 * a, turn * (1.3 - 1.3 * a))
       : color(0.27 + 0.40 * a, 0.10 + 0.13 * a, turn * (1.25 - 0.7 * a)));
+  palette.stroke = palette.ink;
+  palette.wash = `color-mix(in srgb, ${palette.lit(0.6)} 50%, transparent)`;
+
+  if (style === 'simple' || style === 'journal') {
+    const accent = dark ? color(Math.max(0.72, base.l), base.c * 0.9) : color(Math.min(style === 'journal' ? 0.52 : 0.68, base.l) + shade, Math.max(base.c, 0.13));
+    Object.assign(palette, dark
+      ? { ground: '#1c1d1f', raised: '#2a2b2e', ink: '#f0f0ee', muted: '#a3a6ab' }
+      : { ground: '#ffffff', raised: '#f3f3f1', ink: '#1b1c1e', muted: '#63666b' });
+    Object.assign(palette, { stroke: accent, wash: `color-mix(in srgb, ${accent} 14%, transparent)` });
+  } else if (style === 'calendar') {
+    Object.assign(palette, dark
+      ? { ground: color(0.21, 0.025), raised: color(0.29, 0.035), ink: color(0.95, 0.02), muted: color(0.74, 0.04), heat: (a) => color(0.36 + 0.46 * a, 0.08 + 0.09 * a), onHeat: color(0.16, 0.04), heatFlip: 0.45 }
+      : { ground: color(0.975, 0.016), raised: color(0.925, 0.03), ink: color(0.26, 0.06), muted: color(0.48, 0.06), heat: (a) => color(0.89 - 0.37 * a, 0.07 + 0.11 * a, turn * 0.35 * a), onHeat: color(0.99, 0.01), heatFlip: 0.82 });
+  } else if (style === 'ridges') {
+    Object.assign(palette, dark
+      ? { ground: color(0.36, 0.09, -20), raised: color(0.43, 0.09, -20), ink: color(0.96, 0.03), muted: color(0.85, 0.05), ridge: (a) => color(0.42 - 0.26 * a, 0.10 - 0.05 * a, -20 + 20 * a), crest: color(0.88, 0.13, 20) }
+      : { ground: color(0.93, 0.045), raised: color(0.88, 0.06), ink: color(0.25, 0.07, turn * 0.4), muted: color(0.42, 0.08, turn * 0.4), ridge: (a) => color(0.88 - 0.60 * a, 0.07 + 0.08 * Math.sin(Math.PI * a), turn * 0.8 * a), crest: color(0.97, 0.05) });
+    Object.assign(palette, { deep: palette.ridge(1), onDeep: color(0.97, 0.02), onDeepSoft: color(0.84, 0.05) });
+  } else if (style === 'poster') {
+    Object.assign(palette, dark
+      ? { ground: color(0.27, 0.09, turn * 0.3), raised: color(0.34, 0.10, turn * 0.3), ink: color(0.97, 0.03), muted: color(0.82, 0.07), ghost: color(0.44, 0.13, turn * 0.3), fill: color(0.85, 0.15) }
+      : { ground: color(cool ? 0.72 : 0.74, 0.18, turn * 0.3), raised: color(0.80, 0.13, turn * 0.3), ink: color(0.19, 0.065, turn), muted: color(0.31, 0.09, turn), ghost: color(cool ? 0.57 : 0.58, 0.19, turn * 0.5), fill: color(0.975, 0.03) });
+  }
   return palette;
 }

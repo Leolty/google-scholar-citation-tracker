@@ -21,6 +21,15 @@ function countAt(points, t) {
   return Math.round(a.v + ((b.v - a.v) * (t - a.t)) / (b.t - a.t));
 }
 
+// Citations before and after a stretch of time. What came before tracking began isn't a gain.
+function gainIn(points, start, end) {
+  const first = points[0];
+  if (end <= first.t) return { from: 0, to: 0, gain: 0 };
+  const from = start < first.t ? first.v : countAt(points, start);
+  const to = countAt(points, end - 1);
+  return { from, to, gain: to - from };
+}
+
 // Splits a range into days, weeks or months: [{ start, end, from, to, gain }]
 function toBuckets(points, range, now = Date.now()) {
   if (!points.length) return [];
@@ -41,10 +50,7 @@ function toBuckets(points, range, now = Date.now()) {
   edges.reverse();
   return edges.slice(1).map((end, i) => {
     const start = edges[i];
-    // Tracking may begin inside the range; what came before it isn't a gain.
-    const from = start < points[0].t ? (end > points[0].t ? points[0].v : 0) : countAt(points, start);
-    const to = end <= points[0].t ? from : countAt(points, end - 1);
-    return { start, end, from, to, gain: end <= points[0].t ? 0 : to - from };
+    return { start, end, ...gainIn(points, start, end) };
   });
 }
 

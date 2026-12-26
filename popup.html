@@ -6,6 +6,7 @@
   <link rel="stylesheet" href="ui.css">
   <link rel="stylesheet" href="popup.css">
   <script src="palette.js"></script>
+  <script src="styles.js"></script>
   <script src="common.js"></script>
 </head>
 <body>
@@ -13,6 +14,9 @@
     <button id="refresh" title="Refresh now">
       <svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.2M20 5v6h-6"/></svg>
       <span id="updated">Refresh</span>
+    </button>
+    <button class="icon" id="style" title="Switch style" aria-label="Switch style">
+      <svg class="i" viewBox="0 0 24 24"><circle cx="7.5" cy="7.5" r="3.5"/><path d="M14 4h6v7h-6zM7.5 14l3.7 6H3.8zM14 17h6"/></svg>
     </button>
     <button class="icon" id="save" title="Save as a picture" aria-label="Save as a picture">
       <svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></svg>
@@ -28,19 +32,17 @@
     </button>
   </header>
 
-  <div id="flower">
-    <canvas id="bloom" role="img"></canvas>
+  <main id="view">
     <div id="readout">
       <div class="number" id="count">0</div>
       <div id="caption">citations</div>
     </div>
-  </div>
-
-  <main id="stats">
+    <div id="scene"></div>
     <div id="facts">
-      <p><strong class="number" id="change"></strong><span id="changeNote"></span></p>
-      <p><strong class="number" id="goal"></strong><span id="goalNote"></span></p>
+      <p><strong class="number" id="change"></strong> <span id="changeNote"></span></p>
+      <p id="next"><strong class="number" id="goal"></strong> <span id="goalNote"></span></p>
     </div>
+    <p id="abstract"><strong>Abstract.</strong><span></span></p>
     <div id="bars" role="slider" tabindex="0" aria-label="Look back in time" aria-valuemin="1"></div>
     <div id="ranges" role="group" aria-label="Time range">
       <button data-days="10">10 days</button>
@@ -63,6 +65,7 @@
 
   <script src="stats.js"></script>
   <script src="bloom.js"></script>
+  <script src="chart.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

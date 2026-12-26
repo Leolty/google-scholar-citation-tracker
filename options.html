@@ -7,20 +7,26 @@
   <link rel="stylesheet" href="ui.css">
   <link rel="stylesheet" href="pages.css">
   <script src="palette.js"></script>
+  <script src="chart.js"></script>
+  <script src="styles.js"></script>
   <script src="common.js"></script>
 </head>
 <body class="sheet">
-  <div class="band settings">
+  <div class="band">
     <div class="wrap">
       <header>
         <h1>Settings</h1>
         <nav><a href="history.html">History</a><a href="options.html" aria-current="page">Settings</a></nav>
       </header>
-      <canvas id="preview" aria-hidden="true"></canvas>
     </div>
   </div>
 
   <div class="wrap page">
+    <section id="styleSection">
+      <h2>Style</h2>
+      <div id="styles" role="group" aria-label="Style"></div>
+    </section>
+
     <section>
       <h2>Profile</h2>
       <form class="fields" id="profileForm" novalidate>
@@ -42,7 +48,7 @@
     </section>
 
     <section>
-      <h2>Appearance</h2>
+      <h2>Color and fonts</h2>
       <div class="fields">
         <div class="field">
           <label>Color</label>

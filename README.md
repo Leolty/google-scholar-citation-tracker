@@ -1,20 +1,32 @@
 # Google Scholar Citation Tracker
 
-A Chrome extension that turns your Google Scholar citations into a bloom: one dot per citation, oldest at the centre, newest at the rim.
+A Chrome extension that shows your Google Scholar citations growing, in the style you like best.
 
 [Install from the Chrome Web Store](https://chromewebstore.google.com/detail/google-scholar-citation-t/mokndggbcedhfmjfjhjjoblbekaikepf)
 
 ## Features
 
 - Total citations on the toolbar badge, refreshed on a schedule you choose
-- A bloom of every citation, with what's new since your last visit arriving as you watch
-- Hollow dots around the edge for what's left to the next milestone, and a date to expect it
-- Gains over 10 days, 30 days, 180 days or all time; slide across them to rewind the bloom
-- Point at any dot to see which citation it was and when it arrived
-- Save the bloom as a picture
+- Six styles, switched from the popup or in Settings
+- What's new since your last visit, your pace, and when to expect the next milestone
+- Gains over 10 days, 30 days, 180 days or all time; point at any style to look back in time
+- Save any style as a picture
 - An editable history, with CSV import and export
 - Full backup of history and settings as JSON
 - Light and dark mode, eight color themes, and a choice of fonts
+
+## Styles
+
+| Style | What it shows |
+| --- | --- |
+| Bloom | A dot for every citation, oldest at the centre. Hollow dots are what's left to the next milestone. Slide across the bars to rewind it. |
+| Simple | One number, one line |
+| Calendar | Days, months or years shaded by citations gained |
+| Ridges | A mountain line per month, with a peak for every busy day |
+| Poster | The number as large as it goes, filled by its growth curve |
+| Journal | A title, an abstract and a Figure 1 |
+
+To add one, write a scene in `styles.js`, list it in `STYLES` and `SCENES`, and give it colors in `palette.js`.
 
 ## Run it locally
 
@@ -36,9 +48,10 @@ Your profile ID, history and settings stay in Chrome's local storage. The extens
 | --- | --- |
 | `background.js` | Fetches the count, updates the badge and records history |
 | `popup.*`, `history.*`, `options.*` | The three pages |
+| `styles.js` | The six styles |
 | `bloom.js` | Draws and animates the bloom |
 | `stats.js` | Gains, pace, milestones and arrival dates, worked out from the history |
-| `palette.js` | Builds each theme's colors |
+| `palette.js` | Builds each theme's colors for each style |
 | `common.js`, `ui.css`, `pages.css` | Shared storage, formatting and styles |
-| `chart.js` | Line chart on the history page |
+| `chart.js` | Line chart for the history page and the Simple style |
 | `data.js` | Import, export and merge |

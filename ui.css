@@ -67,3 +67,15 @@ label { font-weight: 500; }
 
 @media (prefers-reduced-motion: no-preference) { .spin { animation: spin 0.9s linear infinite; } }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* Chart */
+.chart { position: relative; }
+.chart svg { display: block; max-width: 100%; }
+.chart .grid { stroke: var(--ink); opacity: 0.16; }
+.chart .tick { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.chart .line { fill: none; stroke: var(--stroke); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.chart .area { fill: var(--wash); }
+.chart .dot { fill: var(--stroke); stroke: var(--ground); stroke-width: 2; }
+.chart .mark { fill: var(--ground); stroke: var(--stroke); stroke-width: 2.5; }
+.chart .guide { stroke: var(--ink); stroke-dasharray: 2 3; }
+.chart-tip { position: absolute; top: 0; transform: translateX(-50%); display: flex; gap: 8px; padding: 4px 10px; border-radius: 7px; background: var(--ink); color: var(--ground); font-size: 13px; white-space: nowrap; pointer-events: none; }

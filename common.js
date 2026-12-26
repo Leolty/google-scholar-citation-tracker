@@ -93,22 +93,34 @@ function loadFont(name) {
 
 /* Apply saved appearance now, and again whenever it changes on any page */
 
-const APPEARANCE_KEYS = ['theme', 'themeSettings', 'themeHueShift', 'themeDepth', 'mainFont', 'numberFont'];
+const APPEARANCE_KEYS = ['popupStyle', 'theme', 'themeSettings', 'themeHueShift', 'themeDepth', 'mainFont', 'numberFont'];
 
 const darkMode = matchMedia('(prefers-color-scheme: dark)');
-const currentPalette = () => paletteFor(appearance.tuning, darkMode.matches);
+const JOURNAL_FONT = "Charter, 'Bitstream Charter', Cambria, Georgia, serif";
 let appearance;
 
+// Colours and fonts for a style, in the theme you picked.
+function lookFor(style) {
+  const font = (type) => {
+    const name = fontName(type, appearance[`${type}Font`]);
+    return name === 'System' && style === 'journal' ? JOURNAL_FONT : FONTS[type][name];
+  };
+  return { ...paletteFor(appearance.tuning, darkMode.matches, style), mainFont: font('main'), numberFont: font('number') };
+}
+const currentPalette = () => lookFor(appearance.style);
+
 function useAppearance(data) {
-  appearance = { ...data, tuning: themeTuning(data) };
+  appearance = { ...data, tuning: themeTuning(data), style: styleOf(data) };
   const style = document.documentElement.style;
   const palette = currentPalette();
-  for (const name of ['ground', 'raised', 'ink', 'muted']) style.setProperty(`--${name}`, palette[name]);
+  document.documentElement.dataset.style = appearance.style;
+  for (const name of ['ground', 'raised', 'ink', 'muted', 'stroke', 'wash', 'deep', 'onDeep', 'onDeepSoft']) {
+    style.setProperty(`--${name}`, palette[name] ?? '');
+  }
   style.setProperty('--lit', palette.lit(0.6));
-  for (const [type, key] of [['main', 'mainFont'], ['number', 'numberFont']]) {
-    const name = fontName(type, data[key]);
-    loadFont(name);
-    style.setProperty(`--${type}-font`, FONTS[type][name]);
+  for (const type of ['main', 'number']) {
+    loadFont(fontName(type, data[`${type}Font`]));
+    style.setProperty(`--${type}-font`, palette[`${type}Font`]);
   }
   document.dispatchEvent(new Event('appearance'));
 }
