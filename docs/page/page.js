@@ -1,8 +1,9 @@
 // The project page. The popup on it is the extension's own, running on a made-up history.
 
+// How each picture is made, and how to read it, in the order they hang.
 const ABOUT = {
-  bloom: ['Dots', 'A dot for every citation, the oldest in the middle. The columns below climb with your total.'],
   garden: ['Watercolor', 'Each flower is as tall as your total was by then, and as large as what it gained.'],
+  bloom: ['Dots', 'A dot for every citation, the oldest in the middle. The columns below climb with your total.'],
   arcade: ['Pixel art', 'A staircase, with you on top of it. New citations are coins.'],
   city: ['Screen print', 'Towers as tall as your total, with windows lit by the citations each one gained.'],
   bamboo: ['Ink and brush', 'Every joint is the same number of citations, so a taller stalk really holds more.'],
@@ -73,10 +74,11 @@ function openPopup() {
   $('popup').append(frame);
 }
 
-const HINT = 'This is the real popup, running on a made-up history. Point at the picture to look back in time, or press refresh for new citations.';
+const HINT = 'This is the real popup, on a made-up history that ends at your count. Point at the picture to look back in time, or press refresh for new citations. Nothing you type leaves this page.';
 const NOTES = {
   history: 'In Chrome, this opens your history: every entry, to edit, import and export.',
-  profile: 'In Chrome, this opens your Google Scholar profile.'
+  profile: 'In Chrome, this opens your Google Scholar profile.',
+  settings: 'In Chrome, this opens the settings: styles, colors, fonts, and how often to check. Here, use the choices above.'
 };
 let quiet = 0;
 
@@ -85,7 +87,7 @@ function say(text) {
   clearTimeout(quiet);
   if (text !== HINT) quiet = setTimeout(() => say(HINT), 6000);
 }
-demo.asked = (what) => (what === 'settings' ? $('yours').scrollIntoView() : say(NOTES[what]));
+demo.asked = (what) => say(NOTES[what]);
 
 // Refresh finds a few new citations every time. If only.
 demo.refresh = async () => {
@@ -94,7 +96,7 @@ demo.refresh = async () => {
   const history = structuredClone(demo.store.citationHistory);
   history.at(-1).count = String(count);
   await setStored({ citations: String(count), citationHistory: history, lastUpdated: Date.now() });
-  $('count').value = formatCount(count);
+  showCount();
   showBadge();
   paintAll();
   return { success: true };
@@ -107,11 +109,12 @@ function showBadge() {
 /* Every style, painted small from the same history */
 
 const CARD = { w: 440, h: 460 };
-const styles = Object.keys(STYLES);
+const styles = Object.keys(ABOUT);
 
 function choose(style) {
   setStored({ popupStyle: style });
-  if (innerWidth < 980) document.querySelector('.stage').scrollIntoView();
+  const { top, bottom } = $('popup').getBoundingClientRect();
+  if (top < 0 || bottom > innerHeight + 200) $('stage').scrollIntoView();
 }
 
 for (const style of styles) {
@@ -145,7 +148,8 @@ function paintNext() {
   const style = styles[next];
   const card = $('cards').children[next].firstElementChild;
   const history = demo.store.citationHistory;
-  paintCard(style, card.getContext('2d'), CARD.w, CARD.h, { points: toPoints(history), count, range: 'all' }, lookFor(style));
+  const look = { ...lookFor(style), ...paletteFor({ theme: demo.colors[style] }, demo.dark.matches, style) };
+  paintCard(style, card.getContext('2d'), CARD.w, CARD.h, { points: toPoints(history), count, range: 'all' }, look);
   // The most telling part of it for the small one: x, y and size.
   const crop = { bloom: [70, 0, 300], arcade: [258, 96, 168], simple: [150, 130, 290], poster: [0, 60, 400], journal: [130, 170, 250], ticker: [150, 120, 250] }[style] ?? [190, 30, 250];
   const thumb = $('strip').children[next].firstElementChild.getContext('2d');
@@ -165,6 +169,8 @@ function showChoices() {
   press($('stories').children, (b) => b.dataset.story === story);
   press($('colors').children, (b) => b.dataset.theme === appearance.tuning.theme);
   press($('light').children, (b) => Boolean(b.dataset.dark) === demo.dark.matches);
+  $('title').textContent = STYLES[appearance.style].name;
+  [$('medium').textContent, $('about').textContent] = ABOUT[appearance.style];
 }
 
 for (const [key, { name }] of Object.entries(STORIES)) {
@@ -179,10 +185,12 @@ for (const [theme, color] of Object.entries(THEMES)) {
   button.style.setProperty('--c', color);
   $('colors').append(button);
 }
-$('controls').addEventListener('submit', (event) => event.preventDefault());
 $('controls').addEventListener('click', ({ target }) => {
   const { story: chosen, theme, dark } = target.closest('button')?.dataset ?? {};
-  if (theme) setStored({ theme });
+  if (theme) {
+    demo.colors[appearance.style] = theme;
+    setStored({ theme });
+  }
   if (dark !== undefined) demo.dark.set(Boolean(dark));
   if (chosen) {
     story = chosen;
@@ -190,20 +198,38 @@ $('controls').addEventListener('click', ({ target }) => {
     tell();
   }
 });
+
+/* The number in the headline */
+
+const field = $('count');
+
+function showCount(text = formatCount(count)) {
+  if (field.value !== text) field.value = text;
+  $('count-size').textContent = text || '0';
+}
+
 let typing = 0;
-$('count').addEventListener('input', () => {
-  const typed = toNumber($('count').value);
-  if (!(typed > 0)) return;
-  count = Math.min(typed, 9999999);
+field.addEventListener('input', () => {
+  field.parentElement.classList.add('typed');
+  // Commas come and go as you type, and the cursor stays after the same digit.
+  const before = field.value.slice(0, field.selectionStart).replace(/\D/g, '').length;
+  const digits = field.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 7);
+  showCount(digits && formatCount(Number(digits)));
+  let at = 0;
+  for (let seen = 0; seen < before && at < field.value.length; at++) if (/\d/.test(field.value[at])) seen++;
+  field.setSelectionRange(at, at);
+  if (!(Number(digits) > 0)) return;
+  count = Number(digits);
   clearTimeout(typing);
   typing = setTimeout(tell, 250);
 });
-$('count').addEventListener('change', () => { $('count').value = formatCount(count); });
+field.addEventListener('change', () => showCount());
+field.addEventListener('keydown', (event) => { if (event.key === 'Enter') field.blur(); });
 
 let painted = '';
 document.addEventListener('appearance', () => {
   showChoices();
-  const look = JSON.stringify([appearance.tuning, demo.dark.matches]);
+  const look = JSON.stringify([demo.colors, demo.dark.matches]);
   if (look !== painted && demo.store.citationHistory) paintAll(); // another style changes nothing on the cards
   painted = look;
 });

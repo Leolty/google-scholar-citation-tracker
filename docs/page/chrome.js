@@ -14,8 +14,10 @@
   tint();
 
   function makeDemo() {
-    const looks = JSON.parse(localStorage.getItem('appearance') || '{}');
-    const store = { theme: 'amber', popupStyle: 'bloom', ...looks };
+    // The color each style hangs in, until a visitor picks another.
+    const colors = { garden: 'amber', bloom: 'amethyst', arcade: 'azure', city: 'amber', bamboo: 'amber', hillside: 'amber', simple: 'emerald', poster: 'ruby', journal: 'indigo', ticker: 'amber' };
+    const store = { popupStyle: 'garden', theme: colors.garden };
+    localStorage.setItem('appearance', JSON.stringify(store)); // every visit starts here
     const listeners = [];
     const dark = new EventTarget();
     dark.matches = window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -23,12 +25,13 @@
       dark.matches = on;
       dark.dispatchEvent(new Event('change'));
     };
-    const demo = { dark, store, asked: () => {}, refresh: async () => ({ success: true }) };
+    const demo = { dark, store, colors, asked: () => {}, refresh: async () => ({ success: true }) };
     demo.chrome = {
       storage: {
         local: {
           get: async (keys) => structuredClone(Object.fromEntries([keys].flat().filter((key) => key in store).map((key) => [key, store[key]]))),
           set: async (values) => {
+            if (values.popupStyle) values = { theme: colors[values.popupStyle], ...values };
             const changes = {};
             for (const [key, newValue] of Object.entries(structuredClone(values))) {
               changes[key] = { oldValue: store[key], newValue };

@@ -2,7 +2,7 @@
   <a href="https://leoii22.com/google-scholar-citation-tracker/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/banner-dark.webp">
-      <img src="docs/pictures/banner-light.webp" width="880" alt="Watch your citations grow. Five popups climb from left to right, each drawn in a different style: a journal page, a printed skyline, a pixel staircase, ink bamboo and watercolor flowers. Then five more take their place.">
+      <img src="docs/pictures/banner-light.webp" width="880" alt="Watch your citations grow. Five popups climb a plain wall from left to right, each drawn in a different style: a journal page, an oil-painted hill, a pixel staircase, ink bamboo and watercolor flowers. Then five more take their place.">
     </picture>
   </a>
 </p>
@@ -16,18 +16,18 @@
 <p align="center"><a href="https://leoii22.com/google-scholar-citation-tracker/"><b>Try it in your browser</b></a> · ten styles · no account, no tracking · free</p>
 
 <p align="center">
-  <a href="https://github.com/Leolty/google-scholar-citation-tracker/releases/latest"><img src="https://img.shields.io/github/v/release/Leolty/google-scholar-citation-tracker?label=release&style=flat-square&labelColor=2a1204&color=ffae3d" alt="Latest release"></a>
-  <a href="https://github.com/Leolty/google-scholar-citation-tracker/actions/workflows/main.yml"><img src="https://img.shields.io/github/actions/workflow/status/Leolty/google-scholar-citation-tracker/main.yml?branch=main&label=tests&style=flat-square&labelColor=2a1204" alt="Tests"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/Leolty/google-scholar-citation-tracker?style=flat-square&labelColor=2a1204&color=ffae3d" alt="MIT License"></a>
-  <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/built_by-Claude_Code_%C2%B7_Opus_5.6-ffae3d?style=flat-square&labelColor=2a1204&logo=claude&logoColor=white" alt="Built by Claude Code, Opus 5.6"></a>
+  <a href="https://github.com/Leolty/google-scholar-citation-tracker/releases/latest"><img src="https://img.shields.io/github/v/release/Leolty/google-scholar-citation-tracker?label=release&style=flat-square&labelColor=141413&color=6f6d66" alt="Latest release"></a>
+  <a href="https://github.com/Leolty/google-scholar-citation-tracker/actions/workflows/main.yml"><img src="https://img.shields.io/github/actions/workflow/status/Leolty/google-scholar-citation-tracker/main.yml?branch=main&label=tests&style=flat-square&labelColor=141413" alt="Tests"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Leolty/google-scholar-citation-tracker?style=flat-square&labelColor=141413&color=6f6d66" alt="MIT License"></a>
+  <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/built_by-Claude_Code_%C2%B7_Opus_5.6-6f6d66?style=flat-square&labelColor=141413&logo=claude&logoColor=white" alt="Built by Claude Code, Opus 5.6"></a>
 </p>
 
 ## Ten styles
 
 <table>
   <tr>
-    <td align="center" valign="top" width="20%"><img src="docs/pictures/bloom.webp" width="150" alt=""><br><b>Bloom</b><br>a dot for every citation</td>
     <td align="center" valign="top" width="20%"><img src="docs/pictures/garden.webp" width="150" alt=""><br><b>Garden</b><br>watercolor flowers</td>
+    <td align="center" valign="top" width="20%"><img src="docs/pictures/bloom.webp" width="150" alt=""><br><b>Bloom</b><br>a dot for every citation</td>
     <td align="center" valign="top" width="20%"><img src="docs/pictures/arcade.webp" width="150" alt=""><br><b>Arcade</b><br>a pixel staircase</td>
     <td align="center" valign="top" width="20%"><img src="docs/pictures/city.webp" width="150" alt=""><br><b>City</b><br>a screen-printed skyline</td>
     <td align="center" valign="top" width="20%"><img src="docs/pictures/bamboo.webp" width="150" alt=""><br><b>Bamboo</b><br>ink and brush</td>
@@ -43,7 +43,7 @@
 
 Each style is its own picture, made its own way. All of them pass one test: cover the numbers, and you can still see where your citations are heading. A button in the popup switches between them, and every one has a night version and works in eight colors.
 
-The history in these pictures is made up. [Put in your own count](https://leoii22.com/google-scholar-citation-tracker/#yours) to see what yours would look like.
+The history in these pictures is made up. [Put in your own count](https://leoii22.com/google-scholar-citation-tracker/) to see what yours would look like.
 
 ## What it tells you
 
