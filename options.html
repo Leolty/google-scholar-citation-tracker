@@ -5,32 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Settings · Scholar citations</title>
   <link rel="stylesheet" href="ui.css">
-  <style>
-    section { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 16px 32px; padding: 28px 0; border-top: 1px solid var(--rule); }
-    .fields { display: grid; gap: 20px; }
-    .field { display: grid; gap: 6px; justify-items: start; }
-    .field input[type=text] { width: 100%; }
-    .field small { color: var(--muted); font-size: 13px; }
-    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-    #updateInterval { width: 90px; }
-    #status:empty { display: none; }
-    #themes { display: flex; flex-wrap: wrap; gap: 10px; }
-    #themes button { width: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--swatch); }
-    #themes button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--ink); }
-    .slider { display: grid; grid-template-columns: 50px minmax(0, 240px) 48px; align-items: center; gap: 12px; }
-    .choice { display: flex; gap: 10px; align-items: baseline; font-weight: 400; cursor: pointer; }
-    .choice strong { display: block; font-weight: 500; }
-    #sample { font-size: 34px; line-height: 1.2; font-weight: 700; }
-    @media (max-width: 620px) { section { grid-template-columns: minmax(0, 1fr); } }
-  </style>
+  <link rel="stylesheet" href="pages.css">
+  <script src="palette.js"></script>
+  <script src="common.js"></script>
 </head>
-<body>
-  <div class="page">
-    <header>
-      <h1>Settings</h1>
-      <nav><a href="history.html">History</a><a href="options.html" aria-current="page">Settings</a></nav>
-    </header>
+<body class="sheet">
+  <div class="band settings">
+    <div class="wrap">
+      <header>
+        <h1>Settings</h1>
+        <nav><a href="history.html">History</a><a href="options.html" aria-current="page">Settings</a></nav>
+      </header>
+      <canvas id="preview" aria-hidden="true"></canvas>
+    </div>
+  </div>
 
+  <div class="wrap page">
     <section>
       <h2>Profile</h2>
       <form class="fields" id="profileForm" novalidate>
@@ -59,8 +49,8 @@
           <div id="themes" role="group" aria-label="Color"></div>
         </div>
         <div class="field">
-          <div class="slider"><label for="themeHue">Hue</label><input type="range" id="themeHue" min="-30" max="30"><span class="muted" id="hueValue"></span></div>
-          <div class="slider"><label for="themeDepth">Depth</label><input type="range" id="themeDepth" min="50" max="150"><span class="muted" id="depthValue"></span></div>
+          <div class="slider"><label for="themeHue">Hue</label><input type="range" id="themeHue" min="-30" max="30"><span class="quiet" id="hueValue"></span></div>
+          <div class="slider"><label for="themeDepth">Depth</label><input type="range" id="themeDepth" min="50" max="150"><span class="quiet" id="depthValue"></span></div>
           <div class="row"><button id="resetColors">Reset</button><button id="randomColors">Random</button></div>
         </div>
         <div class="field">
@@ -78,12 +68,13 @@
     <section>
       <h2>Recording</h2>
       <div class="fields" id="modes">
-        <label class="choice"><input type="radio" name="recordMode" value="daily"><span><strong>Once a day</strong><span class="muted">Keeps the first count of each day.</span></span></label>
-        <label class="choice"><input type="radio" name="recordMode" value="all"><span><strong>Every change</strong><span class="muted">Also adds an entry whenever the count changes during the day.</span></span></label>
+        <label class="choice"><input type="radio" name="recordMode" value="daily"><span><strong>Once a day</strong><span class="quiet">Keeps the first count of each day.</span></span></label>
+        <label class="choice"><input type="radio" name="recordMode" value="all"><span><strong>Every change</strong><span class="quiet">Also adds an entry whenever the count changes during the day.</span></span></label>
       </div>
     </section>
   </div>
-  <script src="common.js"></script>
+  <script src="stats.js"></script>
+  <script src="bloom.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

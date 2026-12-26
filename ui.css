@@ -1,111 +1,69 @@
+/* Colours marked "theme" are set by common.js from the chosen palette. */
 :root {
   color-scheme: light dark;
-  --bg: #ffffff;
-  --raised: #f4f4f2;
-  --ink: #1b1c1e;
-  --muted: #63666b;
-  --rule: #e3e3df;
-  --good: #14733b;
-  --bad: #b3261e;
-  --accent-base: #f59e0b;
-  --accent: var(--accent-base);
-  --accent-text: color-mix(in srgb, var(--accent-base) 55%, #1b1c1e);
+  --ground: #ffb53d; /* theme */
+  --raised: #ffd07f; /* theme */
+  --ink: #35110a;    /* theme */
+  --muted: #6b2f16;  /* theme */
+  --lit: #fff6e6;    /* theme */
   --main-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --number-font: var(--main-font);
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1c1d1f;
-    --raised: #292a2d;
-    --ink: #f0f0ee;
-    --muted: #a3a6ab;
-    --rule: #393b3f;
-    --good: #6fd597;
-    --bad: #ff9a92;
-    --accent: color-mix(in srgb, var(--accent-base) 62%, white);
-    --accent-text: color-mix(in srgb, var(--accent-base) 55%, white);
-  }
 }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
 body {
+  /* Controls read these, so they work on the coloured ground and on plain pages. */
+  --fg: var(--ink);
+  --soft: var(--muted);
+  --hover: var(--raised);
+  --line: color-mix(in srgb, var(--ink) 30%, transparent);
+  --field: var(--raised);
   margin: 0;
-  background: var(--bg);
+  background: var(--ground);
   color: var(--ink);
-  font: 14px/1.5 var(--main-font);
+  font: 14px/1.4 var(--main-font);
   -webkit-font-smoothing: antialiased;
 }
 h1, h2, p { margin: 0; }
-h1 { font-size: 26px; line-height: 1.2; font-weight: 700; }
-h2 { font-size: 16px; line-height: 1.3; font-weight: 700; }
-a { color: var(--accent-text); }
-.muted { color: var(--muted); }
-.good { color: var(--good); }
-.bad { color: var(--bad); }
+h1 { font-size: 32px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: 17px; line-height: 1.3; font-weight: 700; }
 .number { font-family: var(--number-font); font-variant-numeric: tabular-nums; }
 
 button, input, select { font: inherit; color: inherit; }
-button, .button {
+button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   min-height: 36px;
   padding: 0 14px;
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: none;
+  color: var(--fg);
   font-weight: 500;
-  text-decoration: none;
   cursor: pointer;
 }
-button:hover, .button:hover { background: var(--raised); }
-button:disabled { opacity: 0.45; cursor: default; }
-button.primary { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+button:hover { background: var(--hover); }
+button:disabled { opacity: 0.5; cursor: default; }
+button.primary { background: var(--ink); border-color: var(--ink); color: var(--ground); }
 button.primary:hover { opacity: 0.88; }
-button.danger { color: var(--bad); }
-button.icon { width: 36px; padding: 0; border-color: transparent; color: var(--muted); }
-button.icon:hover { color: var(--ink); }
-:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+button.icon { width: 36px; padding: 0; border-color: transparent; color: var(--soft); }
+button.icon:hover { color: var(--fg); }
+:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-input:not([type=range], [type=radio], [type=file]), select {
+input:not([type=range], [type=radio], [type=checkbox], [type=file]), select {
   min-height: 38px;
   padding: 0 10px;
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--field);
 }
-input[type=range], input[type=radio] { accent-color: var(--accent-text); }
+input::placeholder { color: var(--soft); opacity: 0.8; }
 label { font-weight: 500; }
 
-.segments { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--raised); }
-.segments button { flex: 1; min-height: 30px; padding: 0 10px; border: 0; background: none; color: var(--muted); }
-.segments button[aria-pressed=true] { background: var(--bg); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.14); }
-
-.chart { position: relative; }
-.chart svg { display: block; max-width: 100%; }
-.chart .grid { stroke: var(--rule); }
-.chart .tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-.chart .line { fill: none; stroke: var(--accent); stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
-.chart .area { fill: var(--accent); opacity: 0.12; }
-.chart .dot { fill: var(--accent); stroke: var(--bg); stroke-width: 2; }
-.chart .guide { stroke: var(--muted); stroke-dasharray: 2 3; }
-.chart-tip {
-  position: absolute; top: 0; transform: translateX(-50%);
-  display: flex; gap: 8px; padding: 3px 8px; border-radius: 6px;
-  background: var(--ink); color: var(--bg); font-size: 12px; white-space: nowrap; pointer-events: none;
-}
-
-/* Full-page layout: settings and history */
-.page { max-width: 760px; margin: 0 auto; padding: 32px 24px 64px; }
-.page > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
-nav { display: flex; gap: 18px; }
-nav a { padding: 6px 0; color: var(--muted); font-weight: 500; text-decoration: none; }
-nav a:hover { color: var(--ink); }
-nav a[aria-current] { color: var(--ink); box-shadow: inset 0 -2px var(--accent); }
 @media (prefers-reduced-motion: no-preference) { .spin { animation: spin 0.9s linear infinite; } }
 @keyframes spin { to { transform: rotate(360deg); } }

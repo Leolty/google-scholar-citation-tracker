@@ -16,8 +16,8 @@ function niceStep(range, count) {
   return Math.max(1, unit);
 }
 
-// points: [{ t: timestamp, v: number }] sorted by time
-function renderChart(host, points) {
+// points: [{ t: timestamp, v: number }] sorted by time. marks: moments to point out on the line.
+function renderChart(host, points, marks = []) {
   host.replaceChildren();
   const width = host.clientWidth;
   const height = host.clientHeight;
@@ -78,6 +78,8 @@ function renderChart(host, points) {
   }
   svg.append(svgEl('circle', { class: 'dot', cx: x(last.t), cy: y(last.v), r: 4 }));
 
+  for (const mark of marks) svg.append(svgEl('circle', { class: 'mark', cx: x(mark.t), cy: y(points.find((p) => p.t === mark.t).v), r: 4.5 }));
+
   const guide = svgEl('line', { class: 'guide', y1: top, y2: height - bottom, visibility: 'hidden' });
   const marker = svgEl('circle', { class: 'dot', r: 4, visibility: 'hidden' });
   svg.append(guide, marker);
@@ -113,6 +115,3 @@ function renderChart(host, points) {
 
   host.append(svg, tip);
 }
-
-const toPoints = (history) =>
-  history.map((e) => ({ t: e.timestamp, v: toNumber(e.count) })).filter((p) => Number.isFinite(p.v));

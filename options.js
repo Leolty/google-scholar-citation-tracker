@@ -3,13 +3,6 @@ function setStatus(message, kind = '') {
   $('status').className = kind;
 }
 
-// Accepts a bare ID or a full profile link.
-function parseScholarId(input) {
-  const text = input.trim();
-  const id = text.match(/[?&]user=([^&#\s]+)/)?.[1] ?? text;
-  return /^[\w-]+$/.test(id) ? id : '';
-}
-
 function readScholarId() {
   const id = parseScholarId($('scholarId').value);
   if (!id) setStatus('Enter your Scholar profile link, or the ID after “user=” in it.', 'bad');
@@ -82,15 +75,36 @@ async function saveTheme(name, tuning) {
   showTheme(data);
 }
 
-for (const [name, color] of Object.entries(THEMES)) {
+for (const name of Object.keys(THEMES)) {
   const button = document.createElement('button');
   button.dataset.theme = name;
   button.title = name[0].toUpperCase() + name.slice(1);
   button.setAttribute('aria-label', button.title);
-  button.style.setProperty('--swatch', color);
   button.addEventListener('click', () => saveTheme(name));
   $('themes').append(button);
 }
+
+function paintSwatches() {
+  for (const button of $('themes').children) {
+    const palette = paletteFor({ theme: button.dataset.theme }, darkMode.matches);
+    for (const [name, color] of [['g', palette.ground], ['o', palette.old(0.8)], ['l', palette.lit(0.5)]]) {
+      button.style.setProperty(`--${name}`, color);
+    }
+  }
+}
+
+// A live bloom of your own citations in the header, so every change shows straight away.
+const preview = new Bloom($('preview'), { hole: 62 });
+async function drawPreview() {
+  const points = toPoints((await getStored(['citationHistory'])).citationHistory || []);
+  const count = points.at(-1)?.v || 900;
+  preview.layout(count, nextMilestone(count));
+  preview.paint(currentPalette());
+  preview.show({ front: count, lit: points.length ? countAt(points, Date.now() - 90 * DAY_MS) : 760 });
+}
+document.addEventListener('appearance', () => { paintSwatches(); preview.paint(currentPalette()); });
+paintSwatches();
+drawPreview();
 
 for (const id of ['themeHue', 'themeDepth']) {
   $(id).addEventListener('input', () =>

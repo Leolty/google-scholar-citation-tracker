@@ -4,63 +4,65 @@
   <meta charset="UTF-8">
   <title>Scholar citations</title>
   <link rel="stylesheet" href="ui.css">
-  <style>
-    body { width: 360px; padding: 14px 16px 16px; }
-    .bar { display: flex; align-items: center; justify-content: space-between; margin-right: -8px; }
-    .bar div { display: flex; }
-    #updated { white-space: nowrap; }
-    #total { line-height: 1.1; }
-    #count { font-size: 56px; font-weight: 700; letter-spacing: -0.02em; }
-    #change { margin-top: 2px; min-height: 21px; }
-    #change strong { font-weight: 700; }
-    #chart { height: 170px; margin: 16px 0 12px; }
-    .empty { display: grid; place-content: center; text-align: center; color: var(--muted); }
-    #error { margin-top: 12px; padding: 8px 10px; border-radius: 8px; background: var(--raised); color: var(--bad); }
-    #setup { padding: 20px 0 6px; }
-    #setup p { margin: 6px 0 16px; }
-  </style>
+  <link rel="stylesheet" href="popup.css">
+  <script src="palette.js"></script>
+  <script src="common.js"></script>
 </head>
 <body>
-  <div class="bar">
-    <span class="muted" id="updated">Scholar citations</span>
-    <div>
-      <button class="icon" id="refresh" title="Refresh now" aria-label="Refresh now">
-        <svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.2M20 5v6h-6"/></svg>
-      </button>
-      <button class="icon" id="profile" title="Open Google Scholar profile" aria-label="Open Google Scholar profile">
-        <svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
-      </button>
-      <button class="icon" id="history" title="History" aria-label="History">
-        <svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
-      </button>
-      <button class="icon" id="settings" title="Settings" aria-label="Settings">
-        <svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg>
-      </button>
+  <header>
+    <button id="refresh" title="Refresh now">
+      <svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.2M20 5v6h-6"/></svg>
+      <span id="updated">Refresh</span>
+    </button>
+    <button class="icon" id="save" title="Save as a picture" aria-label="Save as a picture">
+      <svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></svg>
+    </button>
+    <button class="icon" id="profile" title="Open Google Scholar profile" aria-label="Open Google Scholar profile">
+      <svg class="i" viewBox="0 0 24 24"><path d="M8 5h11v11M19 5 5 19"/></svg>
+    </button>
+    <button class="icon" id="history" title="History" aria-label="History">
+      <svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+    </button>
+    <button class="icon" id="settings" title="Settings" aria-label="Settings">
+      <svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg>
+    </button>
+  </header>
+
+  <div id="flower">
+    <canvas id="bloom" role="img"></canvas>
+    <div id="readout">
+      <div class="number" id="count">0</div>
+      <div id="caption">citations</div>
     </div>
   </div>
 
   <main id="stats">
-    <p id="total"><span class="number" id="count">–</span> <span class="muted">citations</span></p>
-    <p id="change"></p>
-    <div class="chart" id="chart"></div>
-    <div class="segments" id="ranges" role="group" aria-label="Time range">
+    <div id="facts">
+      <p><strong class="number" id="change"></strong><span id="changeNote"></span></p>
+      <p><strong class="number" id="goal"></strong><span id="goalNote"></span></p>
+    </div>
+    <div id="bars" role="slider" tabindex="0" aria-label="Look back in time" aria-valuemin="1"></div>
+    <div id="ranges" role="group" aria-label="Time range">
       <button data-days="10">10 days</button>
       <button data-days="30">30 days</button>
       <button data-days="180">180 days</button>
-      <button data-days="all">All</button>
+      <button data-days="all">All time</button>
     </div>
   </main>
 
-  <section id="setup" hidden>
-    <h2>Add your Scholar profile</h2>
-    <p class="muted">Paste your Google Scholar profile link in Settings to start tracking your citations.</p>
-    <button class="primary" id="openSetup">Open settings</button>
-  </section>
+  <form id="setup" hidden novalidate>
+    <h1>Every citation becomes a dot.</h1>
+    <label for="setupId">Paste your Google Scholar profile link</label>
+    <div>
+      <input type="text" id="setupId" autocomplete="off" spellcheck="false" placeholder="scholar.google.com/citations?user=…">
+      <button class="primary">Start</button>
+    </div>
+  </form>
 
   <p id="error" role="alert" hidden></p>
 
-  <script src="common.js"></script>
-  <script src="chart.js"></script>
+  <script src="stats.js"></script>
+  <script src="bloom.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

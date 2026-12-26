@@ -5,38 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>History · Scholar citations</title>
   <link rel="stylesheet" href="ui.css">
-  <style>
-    #chart { height: 260px; margin-bottom: 28px; }
-    .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-    .tools #clear { margin-left: auto; }
-    table { width: 100%; border-collapse: collapse; }
-    th { color: var(--muted); font-weight: 500; text-align: left; }
-    th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--rule); }
-    .right { text-align: right; }
-    td.right { font-variant-numeric: tabular-nums; }
-    td:last-child { width: 88px; padding: 2px 0; text-align: right; white-space: nowrap; }
-    .pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
-    .pager div { display: flex; gap: 8px; }
-    #empty { padding: 40px 0; text-align: center; }
-    #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-radius: 10px; background: var(--ink); color: var(--bg); }
-    #toast button { min-height: 28px; border-color: currentColor; background: none; color: inherit; }
-    dialog { width: min(420px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--rule); border-radius: 14px; background: var(--bg); color: var(--ink); }
-    dialog::backdrop { background: rgb(0 0 0 / 0.45); }
-    dialog form { display: grid; gap: 16px; }
-    dialog .field { display: grid; gap: 6px; }
-    .choice { display: flex; gap: 10px; font-weight: 400; }
-    .actions { display: flex; justify-content: flex-end; gap: 8px; }
-  </style>
+  <link rel="stylesheet" href="pages.css">
+  <script src="palette.js"></script>
+  <script src="common.js"></script>
 </head>
-<body>
-  <div class="page">
-    <header>
-      <h1>History</h1>
-      <nav><a href="history.html" aria-current="page">History</a><a href="options.html">Settings</a></nav>
-    </header>
+<body class="sheet">
+  <div class="band">
+    <div class="wrap">
+      <header>
+        <h1>History</h1>
+        <nav><a href="history.html" aria-current="page">History</a><a href="options.html">Settings</a></nav>
+      </header>
+      <div class="chart" id="chart"></div>
+      <ol id="milestones" aria-label="Milestones"></ol>
+    </div>
+  </div>
 
-    <div class="chart" id="chart"></div>
-
+  <div class="wrap page">
     <div class="tools">
       <button id="add">Add entry</button>
       <button id="import">Import</button>
@@ -49,9 +34,9 @@
       <thead><tr><th>Date</th><th>Time</th><th class="right">Citations</th><th class="right">Change</th><th aria-label="Actions"></th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
-    <p class="muted" id="empty" hidden>No entries yet. They appear here after each update, or you can import a file.</p>
+    <p class="quiet" id="empty" hidden>No entries yet. They appear here after each update, or you can import a file.</p>
     <div class="pager" id="pager">
-      <span class="muted" id="position"></span>
+      <span class="quiet" id="position"></span>
       <div>
         <select id="pageSize" aria-label="Entries per page"><option>25</option><option>50</option><option>100</option></select>
         <button id="newer">Newer</button>
@@ -74,7 +59,7 @@
     <form method="dialog" id="importForm">
       <h2 id="importTitle">Import</h2>
       <div class="field"><label for="importFile">CSV export or JSON backup</label><input type="file" id="importFile" accept=".csv,.json"></div>
-      <p id="importSummary" class="muted">A CSV needs the columns date, time and citations.</p>
+      <p id="importSummary" class="quiet">A CSV needs the columns date, time and citations.</p>
       <label class="choice"><input type="radio" name="importMode" value="merge" checked>Add to my current history</label>
       <label class="choice"><input type="radio" name="importMode" value="replace">Replace my current history</label>
       <label class="choice" id="settingsChoice" hidden><input type="checkbox" id="importSettings">Also restore the settings in this backup</label>
@@ -93,7 +78,7 @@
 
   <div id="toast" role="status" hidden><span id="toastText"></span><button id="undo">Undo</button></div>
 
-  <script src="common.js"></script>
+  <script src="stats.js"></script>
   <script src="chart.js"></script>
   <script src="data.js"></script>
   <script src="history.js"></script>

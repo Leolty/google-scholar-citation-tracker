@@ -36,42 +36,7 @@ function relativeTime(timestamp) {
   return `${days} ${days === 1 ? 'day' : 'days'} ago`;
 }
 
-/* Theme */
-
-const THEMES = {
-  amber: '#f59e0b',
-  azure: '#0ea5e9',
-  emerald: '#059669',
-  amethyst: '#8b5cf6',
-  ruby: '#dc2626',
-  graphite: '#475569',
-  coral: '#f97316',
-  indigo: '#4f46e5'
-};
-
-function hexToHsl(hex) {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const diff = max - min;
-  const l = (max + min) / 2;
-  if (!diff) return [0, 0, l * 100];
-  const s = diff / (1 - Math.abs(2 * l - 1));
-  let h;
-  if (max === r) h = ((g - b) / diff + 6) % 6;
-  else if (max === g) h = (b - r) / diff + 2;
-  else h = (r - g) / diff + 4;
-  return [h * 60, s * 100, l * 100];
-}
-
-function accentColor(theme, hueShift = 0, depth = 100) {
-  let [h, s, l] = hexToHsl(THEMES[theme] || THEMES.amber);
-  const d = depth / 100;
-  h = (h + hueShift + 360) % 360;
-  s = Math.min(100, s * d);
-  l = d > 1 ? Math.max(10, l * (2 - d)) : Math.min(70, l * (2 - d));
-  return `hsl(${h.toFixed(1)} ${s.toFixed(1)}% ${l.toFixed(1)}%)`;
-}
+/* Theme (colours come from palette.js) */
 
 function themeTuning(data) {
   const theme = THEMES[data.theme] ? data.theme : 'amber';
@@ -130,19 +95,46 @@ function loadFont(name) {
 
 const APPEARANCE_KEYS = ['theme', 'themeSettings', 'themeHueShift', 'themeDepth', 'mainFont', 'numberFont'];
 
-async function applyAppearance() {
-  const data = await getStored(APPEARANCE_KEYS);
-  const { theme, hueShift, depth } = themeTuning(data);
+const darkMode = matchMedia('(prefers-color-scheme: dark)');
+const currentPalette = () => paletteFor(appearance.tuning, darkMode.matches);
+let appearance;
+
+function useAppearance(data) {
+  appearance = { ...data, tuning: themeTuning(data) };
   const style = document.documentElement.style;
-  style.setProperty('--accent-base', accentColor(theme, hueShift, depth));
+  const palette = currentPalette();
+  for (const name of ['ground', 'raised', 'ink', 'muted']) style.setProperty(`--${name}`, palette[name]);
+  style.setProperty('--lit', palette.lit(0.6));
   for (const [type, key] of [['main', 'mainFont'], ['number', 'numberFont']]) {
     const name = fontName(type, data[key]);
     loadFont(name);
     style.setProperty(`--${type}-font`, FONTS[type][name]);
   }
+  document.dispatchEvent(new Event('appearance'));
 }
 
+async function applyAppearance() {
+  const data = await getStored(APPEARANCE_KEYS);
+  localStorage.setItem('appearance', JSON.stringify(data));
+  useAppearance(data);
+}
+
+// Storage is asynchronous, so start from the last known look to avoid a flash of the wrong colour.
+useAppearance(JSON.parse(localStorage.getItem('appearance') || '{}'));
 applyAppearance();
+darkMode.addEventListener('change', () => useAppearance(appearance));
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && APPEARANCE_KEYS.some((key) => key in changes)) applyAppearance();
 });
+
+/* Shared by the popup and settings */
+
+// Accepts a bare ID or a full profile link.
+function parseScholarId(input) {
+  const text = input.trim();
+  const id = text.match(/[?&]user=([^&#\s]+)/)?.[1] ?? text;
+  return /^[\w-]+$/.test(id) ? id : '';
+}
+
+const toPoints = (history) =>
+  history.map((e) => ({ t: e.timestamp, v: toNumber(e.count) })).filter((p) => Number.isFinite(p.v)).sort((a, b) => a.t - b.t);

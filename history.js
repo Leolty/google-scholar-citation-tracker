@@ -19,10 +19,13 @@ async function render() {
   page = Math.min(page, pages - 1);
 
   const hasEntries = entries.length > 0;
-  for (const id of ['chart', 'table', 'pager']) $(id).hidden = !hasEntries;
+  for (const id of ['chart', 'milestones', 'table', 'pager']) $(id).hidden = !hasEntries;
   $('empty').hidden = hasEntries;
   for (const id of ['exportCsv', 'clear']) $(id).disabled = !hasEntries;
-  renderChart($('chart'), toPoints(entries));
+  const points = toPoints(entries);
+  const milestones = points.length ? passedMilestones(points) : [];
+  renderChart($('chart'), points, milestones);
+  if (points.length) renderMilestones(points, milestones);
 
   const end = entries.length - page * size;
   const start = Math.max(0, end - size);
@@ -34,13 +37,31 @@ async function render() {
   $('older').disabled = page >= pages - 1;
 }
 
+function renderMilestones(points, passed) {
+  const next = nextMilestone(points.at(-1).v);
+  const pace = pacePerDay(points);
+  const days = (next - points.at(-1).v) / pace;
+  const month = (t) => new Date(t).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+  const items = passed.slice(-5).map((m) => [m.value, month(m.t)]);
+  items.push([next, pace > 0 && days < 3650 ? `around ${month(Date.now() + days * DAY_MS)}` : 'next']);
+  $('milestones').replaceChildren(...items.map(([value, when], i) => {
+    const item = document.createElement('li');
+    if (i === items.length - 1) item.className = 'next';
+    const number = document.createElement('strong');
+    number.className = 'number';
+    number.textContent = formatCount(value);
+    item.append(number, when);
+    return item;
+  }));
+}
+
 function renderRow(entry, previous) {
   const row = document.createElement('tr');
   const change = previous ? toNumber(entry.count) - toNumber(previous.count) : 0;
   const date = new Date(entry.timestamp);
   const cells = [
     [date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })],
-    [date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), 'muted'],
+    [date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), 'quiet'],
     [formatCount(toNumber(entry.count)), 'right'],
     [change ? formatChange(change) : '', `right ${change > 0 ? 'good' : 'bad'}`]
   ];
@@ -131,7 +152,7 @@ $('backup').addEventListener('click', async () =>
 
 /* Import */
 
-function resetImport(message = 'A CSV needs the columns date, time and citations.', kind = 'muted') {
+function resetImport(message = 'A CSV needs the columns date, time and citations.', kind = 'quiet') {
   pendingImport = null;
   $('importSummary').textContent = message;
   $('importSummary').className = kind;
@@ -202,7 +223,10 @@ $('pageSize').addEventListener('change', () => { page = 0; render(); });
 for (const button of document.querySelectorAll('[data-close]')) {
   button.addEventListener('click', () => button.closest('dialog').close());
 }
-new ResizeObserver(() => renderChart($('chart'), toPoints(entries))).observe($('chart'));
+new ResizeObserver(() => {
+  const points = toPoints(entries);
+  renderChart($('chart'), points, points.length ? passedMilestones(points) : []);
+}).observe($('chart'));
 chrome.storage.onChanged.addListener((changes) => { if (changes.citationHistory) render(); });
 
 render();
