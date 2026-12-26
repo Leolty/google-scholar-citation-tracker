@@ -8,18 +8,22 @@
 //     view.built    0 to 1 while it appears
 //     view.at       the stop we're looking at; slides between them and rests on the last
 //     view.arrived  0 to 1 while new citations land
+//     view.landed   how many citations have landed so far
 //     view.shown    the count to show
 // model: { points, count, goal, range, base }, where base is the count at your last visit
 
 const STYLES = {
-  garden: { name: 'Garden', note: 'A seed for every citation, taller as you grow' },
+  bloom: { name: 'Bloom', note: 'Grows dot by dot' },
+  garden: { name: 'Garden', note: 'Taller as you grow' },
   simple: { name: 'Simple', note: 'One number, one line' },
   summit: { name: 'Summit', note: 'Your count is the climb' },
   poster: { name: 'Poster', note: 'Bigger number, bigger type' },
   arcade: { name: 'Arcade', note: 'Every gain is a step up' },
-  journal: { name: 'Journal', note: 'Figure 1, and where it’s heading' }
+  city: { name: 'City', note: 'Lit up by new citations' },
+  journal: { name: 'Journal', note: 'Set like a page from a paper' },
+  ticker: { name: 'Ticker', note: 'Your citations as a stock' }
 };
-const DEFAULT_STYLE = 'garden';
+const DEFAULT_STYLE = 'bloom';
 const styleOf = (data) => (STYLES[data.popupStyle] ? data.popupStyle : DEFAULT_STYLE);
 
 /* Words */
@@ -59,9 +63,9 @@ class Scene {
 
     canvas.addEventListener('pointermove', (e) => {
       const box = canvas.getBoundingClientRect();
-      this.look(this.constructor.hit(this.plan, e.clientX - box.left, e.clientY - box.top));
+      if (this.plan) this.point(e.clientX - box.left, e.clientY - box.top);
     });
-    for (const type of ['pointerleave', 'blur']) canvas.addEventListener(type, () => this.look(null));
+    for (const type of ['pointerleave', 'blur']) canvas.addEventListener(type, () => this.leave());
     canvas.addEventListener('keydown', (e) => {
       const last = this.plan.stops.length - 1;
       const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, Home: -Infinity, End: Infinity }[e.key];
@@ -91,7 +95,10 @@ class Scene {
     this.wake();
   }
 
-  // Points at a stop, or at today with null.
+  point(x, y) { this.look(this.constructor.hit(this.plan, x, y)); }
+  leave() { this.look(null); }
+
+  // Looks at a stop, or at today with null.
   look(index) {
     if (!this.plan || index === this.focus) return;
     this.focus = index;
@@ -130,16 +137,21 @@ class Scene {
       this.at = this.still || Math.abs(gap) < 0.01 ? target : this.at + gap * (1 - Math.exp(-dt / 75));
     }
     this.render();
-    this.running = this.built < 1 || this.arrived < 1 || this.at !== target;
+    this.running = this.built < 1 || this.arrived < 1 || this.at !== target || this.busy(now);
     if (this.running) requestAnimationFrame((next) => this.tick(next));
   }
 
+  // For styles with movement or details of their own
+  busy() { return false; }
+  extras() { return {}; }
+
   render() {
     const { ctx, plan, palette, model, from, built, at, arrived } = this;
-    const shown = this.focus === null ? Math.round(between(from, model.count, easeInOut(arrived))) : plan.stops[this.focus].count;
+    const landed = Math.round(between(from, model.count, easeInOut(arrived)));
+    const shown = this.focus === null ? landed : plan.stops[this.focus].count;
     ctx.clearRect(0, 0, this.w, this.h);
-    this.constructor.paint(ctx, plan, palette, { built, at, arrived, shown });
-    if (this.focus === null) this.onCount(shown);
+    this.constructor.paint(ctx, plan, palette, { built, at, arrived, landed, shown, ...this.extras() });
+    if (this.focus === null && !this.naming) this.onCount(shown);
   }
 
   // The stop nearest the pointer.
@@ -203,10 +215,186 @@ function writeMarks(ctx, marks, y, font, color) {
   }
 }
 
+/* Bloom: a dot for every citation, oldest at the centre, laid out like the seeds of a
+   sunflower. Hollow dots are what's left to the next milestone. The columns below climb
+   with your total; sliding along them rewinds the flower. */
+
+const SPIRAL = Math.PI * (3 - Math.sqrt(5)); // how a sunflower packs its seeds
+const PER_DOT = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
+
+class BloomScene extends Scene {
+  constructor(host, hooks) {
+    super(host, hooks);
+    this.ripples = [];
+    this.naming = null; // the dot you point at
+    this.canvas.addEventListener('click', () => { if (this.pointer) this.ripple(this.pointer.x, this.pointer.y); });
+  }
+
+  update(model, palette, options) {
+    this.naming = null;
+    super.update(model, palette, options);
+    this.greeted = this.arrived === 1;
+  }
+
+  point(x, y) {
+    this.pointer = { x, y };
+    const { dots, per, size } = this.plan;
+    if (y > size) {
+      this.name(null);
+      return this.look(this.constructor.hit(this.plan, x));
+    }
+    this.look(null);
+    let nearest = null;
+    let distance = 14;
+    dots.forEach((d, i) => {
+      const gap = Math.hypot(d.x - x, d.y - y);
+      if (gap < distance && i * per < this.model.count) { distance = gap; nearest = i; }
+    });
+    this.name(nearest);
+    this.wake();
+  }
+
+  leave() {
+    this.pointer = null;
+    this.name(null);
+    this.look(null);
+    this.wake();
+  }
+
+  name(dot) {
+    if (dot === this.naming) return;
+    this.naming = dot;
+    if (dot === null) return this.onFocus(null);
+    const n = Math.min(this.model.count, (dot + 1) * this.plan.per);
+    this.onFocus({ title: `#${formatCount(n)}`, lines: ['arrived by', onDay(arrivalOf(this.model.points, n))] });
+  }
+
+  ripple(x = this.w / 2, y = this.plan.size / 2) {
+    if (this.still) return;
+    this.ripples.push({ x, y, start: performance.now() });
+    this.wake();
+  }
+
+  busy(now) {
+    if (!this.greeted && this.built === 1) {
+      this.greeted = true;
+      this.ripple(); // here come the new ones
+    }
+    this.ripples = this.ripples.filter((r) => now - r.start < 1100);
+    return this.ripples.length > 0;
+  }
+
+  extras() { return { pointer: this.pointer, naming: this.naming, ripples: this.ripples, now: performance.now() }; }
+
+  static plan(model, w, h, palette) {
+    const { points, range, count } = model;
+    const all = range === 'all';
+    const goal = nextMilestone(count);
+    const per = PER_DOT.find((p) => goal / p <= 5000) ?? Math.ceil(goal / 5000);
+    const parts = splitInto(points, range, { 10: 10, 30: 30, 180: 26, all: 48 }[range]);
+    const size = Math.min(w, h - 88);
+    const middle = w / 2;
+
+    // In the all-time view, dots and columns share a colour per year.
+    const thisYear = new Date().getFullYear();
+    const firstYear = new Date(points[0].t).getFullYear();
+    const shadeOf = (year) => palette.year(thisYear > firstYear ? (year - firstYear) / (thisYear - firstYear) : 1);
+    const years = Array.from({ length: thisYear - firstYear + 1 }, (_, i) => ({ from: i ? countAt(points, new Date(firstYear + i, 0, 1).getTime()) : 0, color: shadeOf(firstYear + i) }));
+
+    const q = 1.3; // below 2, so newer dots get a little more room than old ones
+    const outer = size / 2 - 5;
+    const inner = (size * 0.224) ** q;
+    const spread = outer ** q - inner;
+    const total = Math.ceil(goal / per);
+    let year = 0;
+    const dots = Array.from({ length: total }, (_, i) => {
+      const r = (inner + (spread * (i + 0.5)) / total) ** (1 / q);
+      const a = i * SPIRAL;
+      const room = Math.sqrt((2 * Math.PI * r * spread * r ** (1 - q)) / (total * q));
+      const age = Math.min(1, (i * per) / count);
+      while (years[year + 1]?.from <= i * per) year++;
+      return { x: middle + r * Math.cos(a), y: size / 2 + r * Math.sin(a), a, r: Math.min(13, room * 0.43), color: all ? years[year].color : palette.old(Math.round(age * 23) / 23), lit: palette.lit(Math.round(age * 23) / 23) };
+    });
+
+    const floor = h - 18;
+    const tall = floor - size - 10;
+    const totals = [...parts.map((p) => p.to), parts[0].from];
+    const low = all ? 0 : Math.min(...totals);
+    const high = Math.max(...totals);
+    const height = (v) => (high > low ? 5 + (tall - 5) * ((v - low) / (high - low)) : tall * 0.62);
+    const step = Math.min(64, w / parts.length);
+    const left = w - step * parts.length;
+    const columns = parts.map((p, i) => ({ x: left + i * step, y: floor - height(p.to), added: Math.max(0, height(p.to) - height(p.from)), color: all ? shadeOf(new Date(p.start).getFullYear()) : palette.old(0.75) }));
+    const x = (t) => left + ((t - parts[0].start) / (parts.at(-1).end - parts[0].start)) * (w - left);
+    return {
+      size, dots, per, columns, floor, all, wide: step - Math.max(1.5, step * 0.14),
+      marks: dateMarks(parts[0].start, parts.at(-1).end, x, 0, w),
+      since: all ? Infinity : parts[0].from,
+      stops: parts.map((p, i) => ({ x: left + (i + 0.5) * step, count: p.to, from: p.from, lines: [betweenDays(p.start, p.end), gainText(p.gain)] }))
+    };
+  }
+
+  static paint(ctx, plan, palette, { at, landed, pointer, naming, ripples = [], now = 0 }) {
+    const { size, dots, per, columns, stops, floor, wide } = plan;
+    const front = Math.min(landed, along(stops, at, (s) => s.count)) / per;
+    const looking = at < stops.length - 1 ? stops[Math.round(at)] : null;
+    const lit = (looking ? looking.from : plan.since) / per;
+
+    dots.forEach((d, i) => {
+      let swell = 1;
+      if (pointer) {
+        const gap = Math.hypot(d.x - pointer.x, d.y - pointer.y);
+        if (gap < 46) swell += 1.1 * (1 - gap / 46) ** 2;
+      }
+      for (const wave of ripples) {
+        const age = (now - wave.start) / 1100;
+        const edge = Math.abs(Math.hypot(d.x - wave.x, d.y - wave.y) - age * size * 1.1);
+        if (edge < 34) swell += 0.9 * (1 - edge / 34) * (1 - age);
+      }
+      ctx.beginPath();
+      if (i < front) {
+        ctx.fillStyle = i >= lit ? d.lit : d.color;
+        ctx.ellipse(d.x, d.y, d.r * 1.12 * swell, d.r * 0.9 * swell, d.a, 0, 7);
+        ctx.fill();
+      } else {
+        ctx.globalAlpha = 0.6;
+        ctx.fillStyle = palette.ink;
+        ctx.arc(d.x, d.y, Math.max(1.2, d.r * 0.27) * swell, 0, 7);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    });
+    const named = dots[naming];
+    if (named) {
+      ctx.fillStyle = palette.ground;
+      ctx.strokeStyle = palette.ink;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(named.x, named.y, Math.max(5, named.r * 1.9), 0, 7);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    columns.forEach((c, i) => {
+      ctx.globalAlpha = 0.28 + 0.72 * clamp(at - i + 1);
+      ctx.fillStyle = c.color;
+      ctx.beginPath();
+      ctx.roundRect(c.x, c.y, wide, floor - c.y, Math.min(3, wide / 3));
+      ctx.fill();
+      if (plan.all || !c.added) return;
+      ctx.fillStyle = palette.lit(0.6); // what this stretch added
+      ctx.beginPath();
+      ctx.roundRect(c.x, c.y, wide, Math.max(2, c.added), Math.min(3, wide / 3));
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    writeMarks(ctx, plan.marks, floor + 14, palette.mainFont, palette.muted);
+  }
+}
+
 /* Garden: a flower for each stretch of time. Its height is your total by then, its size
    is what that stretch added, and every seed is a citation. */
 
-const SPIRAL = Math.PI * (3 - Math.sqrt(5)); // how a sunflower packs its seeds
 const MAX_SEEDS = 3000;
 
 class GardenScene extends Scene {
@@ -218,7 +406,7 @@ class GardenScene extends Scene {
     // Until the count first changes there is nothing to compare, so one flower holds everything so far.
     if (!bare && points.every((p) => p.v === count)) gains[n - 1] = count;
     const all = gains.reduce((a, b) => a + b, 0);
-    const per = [1, 2, 5, 10, 20, 50, 100, 200, 500].find((p) => all / p <= MAX_SEEDS) || 1000;
+    const per = PER_DOT.find((p) => all / p <= MAX_SEEDS) ?? Math.ceil(all / MAX_SEEDS);
     const seeds = gains.map((g) => (g && !bare ? Math.max(1, Math.round(g / per)) : 0));
     const largest = n <= 5 ? 46 : range === 'all' ? 37 : 31;
     const pitch = Math.min(7.6, largest / Math.sqrt(Math.max(...seeds) + 0.5));
@@ -727,6 +915,94 @@ class ArcadeScene extends Scene {
   }
 }
 
+/* City: a tower for each stretch of time, as tall as your total by then, with a lit
+   window for every citation that stretch added */
+
+class CityScene extends Scene {
+  static plan(model, w, h) {
+    const { points, range, count, base = count } = model;
+    const parts = splitInto(points, range, { 180: 13, all: 16 }[range] ?? 10);
+    const n = parts.length;
+    const wide = Math.min(64, w / n);
+    const left = w - n * wide;
+    const floor = h - 26;
+    const towers = parts.map((p, i) => ({ ...p, v: p.to, x: left + i * wide }));
+    const y = climb(towers, { floor: floor - (range === 'all' ? 26 : 40), top: 74, zero: range === 'all', corner: CORNER.height + 16 });
+    for (const t of towers) t.y = y(t.v);
+
+    const gains = parts.map((p) => Math.max(0, p.gain));
+    if (points.every((p) => p.v === count)) gains[n - 1] = count; // nothing to compare yet, so light them all
+    // Windows as large as they can be while every citation still gets one.
+    const grid = (pitch) => towers.map((t) => ({ across: Math.max(1, Math.floor((wide - 3) / pitch)), down: Math.max(1, Math.floor((floor - t.y - 9) / (pitch * 1.15))) }));
+    const holds = (pitch) => grid(pitch).every((g, i) => g.across * g.down >= gains[i] * 1.2);
+    const pitch = [11, 10, 9, 8, 7, 6.2, 5.4].find(holds) ?? 5.4;
+    const grids = grid(pitch);
+    const fullest = Math.max(...grids.map((g, i) => gains[i] / (g.across * g.down)));
+    const per = PER_DOT.find((p) => p >= fullest) ?? Math.ceil(fullest);
+    towers.forEach((t, i) => {
+      const { across, down } = grids[i];
+      const inset = (wide - across * pitch) / 2;
+      const lit = gains[i] ? Math.max(1, Math.round(gains[i] / per)) : 0;
+      t.windows = Array.from({ length: across * down }, (_, k) => ({ x: t.x + inset + (k % across) * pitch + pitch * 0.2, y: t.y + 8 + Math.floor(k / across) * pitch * 1.15, order: speckle(k + 1, i + 1) }))
+        .sort((a, b) => a.order - b.order); // the first ones are lit
+      t.lit = lit;
+      t.roof = Math.floor(speckle(i, 5) * 4);
+    });
+    const x = (t) => left + (n * wide * (t - parts[0].start)) / (parts[n - 1].end - parts[0].start);
+    return {
+      w, h, towers, wide, floor, pitch,
+      fresh: Math.min(towers[n - 1].lit, Math.max(0, Math.round((count - base) / per))),
+      marks: dateMarks(parts[0].start, parts[n - 1].end, x, 18, w - 18),
+      stops: towers.map((t) => ({ x: t.x + wide / 2, count: t.to, lines: [betweenDays(t.start, t.end), gainText(t.gain)] }))
+    };
+  }
+
+  static paint(ctx, { w, h, towers, wide, floor, pitch, fresh, marks }, palette, { built, at, arrived }) {
+    const n = towers.length;
+    const sky = ctx.createLinearGradient(0, 0, 0, floor);
+    sky.addColorStop(0, palette.ground);
+    sky.addColorStop(1, palette.horizon);
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h);
+    if (palette.night) {
+      ctx.fillStyle = palette.muted;
+      for (let i = 0; i < 40; i++) {
+        ctx.globalAlpha = 0.25 + 0.5 * speckle(i, 2);
+        ctx.fillRect(speckle(i) * w, speckle(i, 7) * h * 0.6, 1.5, 1.5);
+      }
+      ctx.globalAlpha = 1;
+    }
+    towers.forEach((t, i) => {
+      const rise = easeOut(turnOf(built, i, n));
+      const sink = (1 - rise) * (floor - t.y);
+      const seen = clamp(at - i + 1);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, w, floor);
+      ctx.clip();
+      ctx.translate(0, sink);
+      ctx.globalAlpha = 0.25 + 0.75 * seen;
+      ctx.fillStyle = i % 2 ? palette.tower : palette.towerToo;
+      ctx.fillRect(t.x, t.y, wide + 0.4, floor - t.y);
+      const middle = t.x + wide / 2;
+      if (t.roof === 1) ctx.fillRect(middle - 0.75, t.y - 15, 1.5, 16);
+      if (t.roof === 2) ctx.fillRect(t.x + wide * 0.2, t.y - 4, wide * 0.6, 5);
+      if (t.roof === 3) ctx.fillRect(t.x + wide * 0.58, t.y - 6, wide * 0.24, 7);
+      const chosen = Math.abs(at - i) < 0.5;
+      const old = i === n - 1 ? t.lit - fresh : t.lit;
+      const isOn = (k) => k < t.lit && seen > 0.5 && (k < old || turnOf(arrived, k - old, fresh, 0.2) === 1);
+      for (const on of [false, true]) {
+        ctx.fillStyle = on ? (chosen ? palette.bright : palette.glow) : palette.dark;
+        t.windows.forEach((win, k) => { if (isOn(k) === on) ctx.fillRect(win.x, win.y, pitch * 0.62, pitch * 0.7); });
+      }
+      ctx.restore();
+    });
+    ctx.fillStyle = palette.deep;
+    ctx.fillRect(0, floor, w, h - floor);
+    writeMarks(ctx, marks, h - 8, palette.mainFont, palette.onDeepSoft);
+  }
+}
+
 /* Journal: Figure 1, as a paper would print it, with the current pace carried forward */
 
 class JournalScene extends Scene {
@@ -839,7 +1115,97 @@ class JournalScene extends Scene {
   }
 }
 
-const SCENES = { garden: GardenScene, simple: SimpleScene, summit: SummitScene, poster: PosterScene, arcade: ArcadeScene, journal: JournalScene };
+/* Ticker: your citations as a stock. The range buttons below it double as a table of gains. */
+
+class TickerScene extends Scene {
+  static plan(model, w, h) {
+    const line = lineOf(model);
+    const values = line.map((p) => p.v);
+    const high = Math.max(...values);
+    const low = model.range === 'all' ? 0 : Math.min(...values);
+    const axis = Math.max(...values.map((v) => formatCount(v).length)) * 7.3 + 14;
+    const box = { right: w - axis - 6, top: 14, bottom: h - 24 };
+    const start = line[0].t;
+    const x = (t) => ((t - start) / Math.max(1, line.at(-1).t - start)) * box.right;
+    const y = (v) => (high > low ? box.bottom - 6 - ((v - low) / (high - low)) * (box.bottom - 6 - box.top) : (box.top + box.bottom) / 2);
+    const step = niceStep(Math.max(1, high - low), 4);
+    const rows = [];
+    for (let v = Math.ceil(low / step) * step; v <= high; v += step) rows.push({ y: y(v), text: formatCount(v) });
+    return { w, h, box, axis, rows, line: line.map((p) => ({ x: x(p.t), y: y(p.v), v: p.v })), marks: dateMarks(start, line.at(-1).t, x, 0, box.right), stops: lineStops(line, x, model.count) };
+  }
+
+  static paint(ctx, { w, h, box, axis, rows, line, marks }, palette, { built, at }) {
+    const px = along(line, at, (p) => p.x);
+    const py = along(line, at, (p) => p.y);
+    const value = Math.round(along(line, at, (p) => p.v));
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = palette.grid;
+    ctx.textAlign = 'right';
+    ctx.font = `12px ${palette.numberFont}`;
+    for (const row of rows) {
+      ctx.setLineDash([2, 3]);
+      ctx.beginPath();
+      ctx.moveTo(0, row.y);
+      ctx.lineTo(box.right, row.y);
+      ctx.stroke();
+      if (Math.abs(row.y - py) < 17) continue; // the tag sits here
+      ctx.fillStyle = palette.muted;
+      ctx.fillText(row.text, w - 7, row.y + 4);
+    }
+    ctx.setLineDash([]);
+    writeMarks(ctx, marks, h - 5, palette.mainFont, palette.muted);
+
+    const fill = ctx.createLinearGradient(0, box.top, 0, box.bottom);
+    fill.addColorStop(0, palette.haze);
+    fill.addColorStop(1, palette.hazeEnd);
+    for (const [from, to, alpha] of [[-4, px, 1], [px, built < 1 ? px : w, 0.3]]) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(from, 0, to - from, h);
+      ctx.clip();
+      ctx.globalAlpha = alpha;
+      ctx.beginPath();
+      for (const p of line) ctx.lineTo(p.x, p.y);
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = palette.stroke;
+      ctx.stroke();
+      ctx.lineTo(line.at(-1).x, box.bottom);
+      ctx.lineTo(line[0].x, box.bottom);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Crosshair, with the value as a tag on the axis
+    ctx.strokeStyle = palette.stroke;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(w - axis, py);
+    if (at < line.length - 1) {
+      ctx.moveTo(px, box.top - 8);
+      ctx.lineTo(px, box.bottom);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = palette.stroke;
+    ctx.beginPath();
+    ctx.arc(px, py, 3.5, 0, 7);
+    ctx.fill();
+    ctx.fillRect(w - axis, py - 10, axis, 20);
+    ctx.fillStyle = palette.ground;
+    ctx.font = `700 12px ${palette.numberFont}`;
+    ctx.textAlign = 'right';
+    ctx.fillText(formatCount(value), w - 7, py + 4);
+  }
+}
+
+const SCENES = {
+  bloom: BloomScene, garden: GardenScene, simple: SimpleScene, summit: SummitScene, poster: PosterScene,
+  arcade: ArcadeScene, city: CityScene, journal: JournalScene, ticker: TickerScene
+};
 
 /* A whole card with its number, for saved pictures and the settings gallery */
 
@@ -851,8 +1217,9 @@ function paintCard(style, ctx, width, height, model, palette) {
     ctx.save();
     ctx.translate(x, y);
     const plan = Style.plan(model, wide, tall, palette);
-    Style.paint(ctx, plan, palette, { built: 1, at: plan.stops.length - 1, arrived: 1, shown: model.count });
+    Style.paint(ctx, plan, palette, { built: 1, at: plan.stops.length - 1, arrived: 1, landed: model.count, shown: model.count });
     ctx.restore();
+    return plan;
   };
   const write = (text, x, y, font, color, align = 'left') => {
     ctx.font = font;
@@ -871,7 +1238,14 @@ function paintCard(style, ctx, width, height, model, palette) {
   ctx.scale(width / w, width / w);
   ctx.fillStyle = palette.ground;
   ctx.fillRect(0, 0, w, h);
-  if (style === 'poster') {
+  if (style === 'bloom') {
+    const { size } = place(16, 12, w - 32, h - 24);
+    const room = size * 0.4;
+    measuring.font = `700 50px ${palette.numberFont}`;
+    const fit = Math.min(50, (50 * room) / (measuring.measureText(formatCount(model.count)).width * 0.95));
+    number(fit, w / 2, 12 + size / 2 + fit * 0.2, 'center');
+    write('citations', w / 2, 12 + size / 2 + fit * 0.2 + 19, small, palette.muted, 'center');
+  } else if (style === 'poster') {
     place(20, 20, w - 40, h - 68);
     write('citations', 20, h - 18, `700 15px ${palette.mainFont}`, palette.ink);
   } else if (style === 'journal') {
@@ -879,7 +1253,7 @@ function paintCard(style, ctx, width, height, model, palette) {
     write('citations', w / 2, 86, `italic ${small}`, palette.muted, 'center');
     place(20, 104, w - 40, h - 112);
   } else {
-    if (style === 'simple') place(20, 118, w - 40, h - 132);
+    if (style === 'simple' || style === 'ticker') place(20, 112, w - 40, h - 126);
     else if (style === 'arcade') place(0, 10, w, h - 10);
     else place(0, 0, w, h);
     if (style === 'arcade') write('CITATIONS', 18, 100, `700 11px ${palette.mainFont}`, palette.muted);

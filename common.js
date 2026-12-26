@@ -97,9 +97,11 @@ const APPEARANCE_KEYS = ['popupStyle', 'theme', 'themeSettings', 'themeHueShift'
 
 const darkMode = matchMedia('(prefers-color-scheme: dark)');
 // What System means in styles with a typeface of their own.
+const MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
 const STYLE_FONTS = {
   journal: "Charter, 'Bitstream Charter', Cambria, Georgia, serif",
-  arcade: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
+  arcade: MONO,
+  ticker: MONO
 };
 let appearance;
 
@@ -118,7 +120,7 @@ function useAppearance(data) {
   const style = document.documentElement.style;
   const palette = currentPalette();
   document.documentElement.dataset.style = appearance.style;
-  for (const name of ['ground', 'raised', 'ink', 'muted', 'stroke', 'wash', 'deep', 'onDeep', 'onDeepSoft']) {
+  for (const name of ['ground', 'raised', 'ink', 'muted', 'stroke', 'wash', 'deep', 'onDeep', 'onDeepSoft', 'up', 'down']) {
     style.setProperty(`--${name}`, palette[name] ?? '');
   }
   for (const type of ['main', 'number']) {

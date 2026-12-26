@@ -18,7 +18,7 @@ function setCount(text, refit = false) {
   el.textContent = text;
   if (!resized) return;
   el.style.fontSize = '';
-  const room = 200;
+  const room = sceneStyle === 'bloom' ? 136 : 200;
   if (el.offsetWidth > room) el.style.fontSize = `${Math.floor((parseFloat(getComputedStyle(el).fontSize) * room) / el.offsetWidth)}px`;
 }
 
@@ -55,7 +55,7 @@ function describe(focus) {
     setCount(formatCount(model.count));
     return setCaption(restingCaption());
   }
-  setCount(formatCount(focus.count));
+  setCount(focus.title ?? formatCount(focus.count));
   setCaption(...focus.lines);
 }
 
@@ -99,6 +99,7 @@ function renderFacts() {
   const { points, count, goal } = model;
   for (const button of $('ranges').children) {
     button.setAttribute('aria-pressed', String(button.dataset.days === range));
+    renderQuote(button);
   }
   const start = rangeStart(points, range);
   const { gain } = gainIn(points, start, Date.now() + 1);
@@ -133,6 +134,20 @@ function renderFacts() {
     ? `At this pace it reaches ${formatCount(goal)} ${$('goalNote').textContent}.`
     : `The next milestone, ${formatCount(goal)}, is ${formatCount(goal - count)} away.`;
   $('abstract').lastChild.textContent = ` This work has been cited ${formatCount(count)} times, ${change}.${growth} ${ahead}`;
+}
+
+// The ticker shows every range at once: its gain, and how that compares with the one before.
+function renderQuote(button) {
+  const { points } = model;
+  const { days } = button.dataset;
+  const { gain } = gainIn(points, rangeStart(points, days), Date.now() + 1);
+  const { doubled, before, steady } = trendOf(points, days);
+  const months = Math.round((Date.now() - doubled) / (30.4 * DAY_MS));
+  const change = before > 0 ? Math.round((gain / before - 1) * 100) : null;
+  const [amount, compared] = button.querySelectorAll('small');
+  amount.textContent = formatChange(gain);
+  compared.className = !change || steady ? '' : change > 0 ? 'up' : 'down';
+  compared.textContent = doubled ? `2× in ${months > 1 ? `${months} mo` : 'weeks'}` : change === null ? '–' : `${change > 0 ? '▲' : change < 0 ? '▼' : ''} ${Math.abs(change)}%`;
 }
 
 function showError(message) {
@@ -241,7 +256,7 @@ function savePicture() {
 /* Events */
 
 $('ranges').addEventListener('click', (event) => {
-  const days = event.target.dataset.days;
+  const days = event.target.closest('button')?.dataset.days;
   if (!days) return;
   range = days;
   setStored({ preferredTimeRange: days });

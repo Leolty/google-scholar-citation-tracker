@@ -31,6 +31,16 @@ function paletteFor({ theme, hueShift = 0, depth = 100 }, dark, style = 'garden'
   const turn = cool ? 38 : -46; // shadows lean towards the neighbouring deeper hue
 
   const looks = {
+    // old: dots by age, first to latest. lit: highlighted dots. year: a colour per year, ending in the highlight.
+    bloom: () => {
+      const lit = dark ? (a) => color(0.84 + 0.12 * a, 0.14 - 0.09 * a, cool ? -10 : 14) : (a) => color(0.96 + 0.03 * a, 0.045 - 0.025 * a, cool ? -10 : 14);
+      return dark
+        ? { ground: color(0.24 + shade, 0.062), raised: color(0.32 + shade, 0.075), ink: color(0.96, 0.03), muted: color(0.80, 0.055), lit,
+            old: (a) => color(0.43 + 0.21 * a, 0.12 + 0.05 * a, turn * 0.8 * (1 - a)), year: (a) => (a >= 1 ? lit(0.6) : color(0.40 + 0.36 * a, 0.12 + 0.06 * a, turn * (1.3 - 1.3 * a))) }
+        : { ground: color((cool ? 0.80 : 0.81) + shade, cool ? 0.115 : 0.155), raised: color(0.87 + shade, 0.09), ink: color(0.23, 0.07, turn * 0.7), muted: color(0.37, 0.09, turn * 0.6), lit,
+            old: (a) => color(0.29 + 0.24 * a, 0.10 + 0.11 * a, turn * (1.05 - 0.25 * a)), year: (a) => (a >= 1 ? lit(0.6) : color(0.27 + 0.40 * a, 0.10 + 0.13 * a, turn * (1.25 - 0.7 * a))) };
+    },
+
     garden: () => (dark
       ? { ground: color(0.23 + shade, 0.045, turn * 0.4), raised: color(0.31, 0.06, turn * 0.4), ink: color(0.96, 0.03), muted: color(0.80, 0.05),
           petal: (a) => color(0.44 + 0.34 * a, 0.13 + 0.05 * a, turn * (1 - 1.25 * a)), today: (a) => color(0.80 + 0.12 * a, 0.15 - 0.05 * a, turn * -0.2),
@@ -53,6 +63,19 @@ function paletteFor({ theme, hueShift = 0, depth = 100 }, dark, style = 'garden'
     poster: () => (dark
       ? { ground: color(0.27, 0.09, turn * 0.3), raised: color(0.34, 0.10, turn * 0.3), ink: color(0.97, 0.03), muted: color(0.82, 0.07), row: (a) => color(0.58 + 0.07 * a, 0.15, turn * 0.6 * (1 - a)), now: color(0.93, 0.07, turn * -0.3) }
       : { ground: color(cool ? 0.675 : 0.705, 0.18, turn * 0.25), raised: color(0.77, 0.14, turn * 0.3), ink: color(0.08, 0.03, turn), muted: color(0.265, 0.08, turn), row: (a) => color(0.28 + 0.10 * a, 0.11 + 0.04 * a, turn * (1 - 0.35 * a)), now: color(0.995, 0.008) }),
+
+    city: () => ({
+      night: dark, glow: dark ? 'oklch(0.85 0.13 85)' : 'oklch(0.88 0.13 88)', bright: 'oklch(0.97 0.09 95)', onDeep: color(0.97, 0.02), onDeepSoft: color(0.84, 0.05),
+      ...(dark
+        ? { ground: color(0.20 + shade, 0.05, turn * 0.2), horizon: color(0.47, 0.13, turn * 0.5), raised: color(0.30, 0.07), ink: color(0.97, 0.03), muted: color(0.83, 0.05), tower: color(0.155, 0.035, turn * 0.2), towerToo: color(0.185, 0.04, turn * 0.2), dark: color(0.25, 0.045, turn * 0.2), deep: color(0.11, 0.025, turn * 0.2) }
+        : { ground: color(0.92 + shade / 2, 0.045), horizon: color(0.77, 0.13, turn * 0.5), raised: color(0.86, 0.07), ink: color(0.24, 0.07, turn * 0.6), muted: color(0.39, 0.09, turn * 0.5), tower: color(0.30, 0.08, turn * 0.5), towerToo: color(0.34, 0.09, turn * 0.5), dark: color(0.40, 0.095, turn * 0.5), deep: color(0.20, 0.055, turn * 0.5) })
+    }),
+
+    // A trading terminal is dark at any hour.
+    ticker: () => ({
+      ground: color(0.155, 0.008), raised: color(0.225, 0.015), ink: color(0.96, 0.01), muted: color(0.70, 0.04), stroke: color(0.83, 0.16), grid: color(0.36, 0.02),
+      haze: color(0.75, 0.16).replace(')', ' / 0.42)'), hazeEnd: color(0.75, 0.16).replace(')', ' / 0.02)'), up: 'oklch(0.80 0.18 150)', down: 'oklch(0.74 0.16 25)'
+    }),
 
     arcade: () => ({
       night: dark,

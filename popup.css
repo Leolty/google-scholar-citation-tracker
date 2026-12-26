@@ -30,18 +30,27 @@ header .icon { width: 34px; }
 #ranges button:hover { color: var(--ink); }
 #ranges button[aria-pressed=true] { background: var(--ink); color: var(--ground); }
 
-/* Garden, Summit, Arcade: the picture fills the card, with the number in its corner and the ground carrying the figures */
-[data-style=garden] #view, [data-style=summit] #view, [data-style=arcade] #view { grid-template-areas: "scene" "facts" "ranges"; }
-[data-style=garden] #readout, [data-style=summit] #readout, [data-style=arcade] #readout { grid-area: scene; z-index: 1; align-self: start; padding: 8px 2px 0; }
-[data-style=garden] #count, [data-style=summit] #count { font-size: 60px; line-height: 60px; }
-[data-style=garden] #caption, [data-style=summit] #caption, [data-style=arcade] #caption { margin-top: 5px; }
-[data-style=garden] #scene, [data-style=summit] #scene, [data-style=arcade] #scene { height: 414px; margin: 0 -16px; }
-:is([data-style=garden], [data-style=summit], [data-style=arcade]) body { padding-bottom: 0; }
-:is([data-style=garden], [data-style=summit], [data-style=arcade]) :is(#facts, #ranges, #setup) { margin: 0 -16px; padding: 8px 18px 10px; background: var(--deep); color: var(--onDeep); }
-:is([data-style=garden], [data-style=summit], [data-style=arcade]) :is(#facts span, #ranges button) { color: var(--onDeepSoft); }
-:is([data-style=garden], [data-style=summit], [data-style=arcade]) #ranges { padding: 0 14px 14px; }
-:is([data-style=garden], [data-style=summit], [data-style=arcade]) #ranges button:hover { color: var(--onDeep); }
-:is([data-style=garden], [data-style=summit], [data-style=arcade]) #ranges button[aria-pressed=true] { background: var(--onDeep); color: var(--deep); }
+/* Bloom: the number sits inside the flower */
+[data-style=bloom] #view { grid-template-areas: "scene" "facts" "ranges"; }
+[data-style=bloom] #scene { height: 436px; }
+[data-style=bloom] #readout { grid-area: scene; z-index: 1; align-self: start; height: 348px; display: grid; place-content: center; justify-items: center; text-align: center; }
+[data-style=bloom] #caption { max-width: 132px; margin-top: 5px; text-wrap: balance; }
+[data-style=bloom] #caption span { display: block; }
+[data-style=bloom] #caption span + span::before { content: none; }
+[data-style=bloom] #facts { margin: 8px 0; }
+
+/* Garden, Summit, Arcade, City: the picture fills the card, with the number in its corner and the ground carrying the figures */
+:is([data-style=garden], [data-style=summit], [data-style=arcade], [data-style=city]) #view { grid-template-areas: "scene" "facts" "ranges"; }
+:is([data-style=garden], [data-style=summit], [data-style=arcade], [data-style=city]) #readout { grid-area: scene; z-index: 1; align-self: start; padding: 8px 2px 0; }
+:is([data-style=garden], [data-style=summit], [data-style=city]) #count { font-size: 60px; line-height: 60px; }
+:is([data-style=garden], [data-style=summit], [data-style=arcade], [data-style=city]) #caption { margin-top: 5px; }
+:is([data-style=garden], [data-style=summit], [data-style=arcade], [data-style=city]) #scene { height: 414px; margin: 0 -16px; }
+:is([data-style=garden], [data-style=summit], [data-style=arcade], [data-style=city]) body { padding-bottom: 0; }
+:is([data-style=garden], [data-style=summit], [data-style=arcade], [data-style=city]) :is(#facts, #ranges, #setup) { margin: 0 -16px; padding: 8px 18px 10px; background: var(--deep); color: var(--onDeep); }
+:is([data-style=garden], [data-style=summit], [data-style=arcade], [data-style=city]) :is(#facts span, #ranges button) { color: var(--onDeepSoft); }
+:is([data-style=garden], [data-style=summit], [data-style=arcade], [data-style=city]) #ranges { padding: 0 14px 14px; }
+:is([data-style=garden], [data-style=summit], [data-style=arcade], [data-style=city]) #ranges button:hover { color: var(--onDeep); }
+:is([data-style=garden], [data-style=summit], [data-style=arcade], [data-style=city]) #ranges button[aria-pressed=true] { background: var(--onDeep); color: var(--deep); }
 
 /* Arcade: the picture draws its own number */
 :is([data-style=arcade], [data-style=poster]) #count { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -82,6 +91,26 @@ header .icon { width: 34px; }
 [data-style=journal] #scene { height: 250px; margin: 14px 0 8px; }
 [data-style=journal] #ranges button { border-radius: 0; text-underline-offset: 5px; }
 [data-style=journal] #ranges button[aria-pressed=true] { background: none; color: var(--ink); font-weight: 700; text-decoration: underline 1px; }
+
+/* Ticker: the range buttons are also a table of gains */
+[data-style=ticker] #view { grid-template-areas: "read" "scene" "facts" "ranges"; }
+[data-style=ticker] #readout { margin-top: 6px; }
+[data-style=ticker] #count { font-size: 56px; line-height: 58px; letter-spacing: -0.06em; }
+[data-style=ticker] #caption { color: var(--stroke); }
+[data-style=ticker] #scene { height: 246px; margin: 10px 0 12px; }
+[data-style=ticker] #facts { margin-bottom: 12px; }
+[data-style=ticker] #facts strong { font-size: 20px; letter-spacing: -0.04em; }
+[data-style=ticker] :is(#caption, #facts span) { font-size: 12px; letter-spacing: -0.02em; }
+[data-style=ticker] #ranges { gap: 1px; margin: 0 -16px -14px; background: var(--line); border-top: 1px solid var(--line); }
+[data-style=ticker] #ranges button { display: grid; gap: 1px; justify-content: stretch; justify-items: start; padding: 9px 0 11px 12px; border-radius: 0; background: var(--ground); font-size: 11px; letter-spacing: -0.02em; }
+[data-style=ticker] #ranges button:first-child { padding-left: 16px; }
+[data-style=ticker] #ranges button[aria-pressed=true] { background: var(--stroke); color: var(--ground); }
+[data-style=ticker] #ranges small { display: block; font-size: 15px; font-weight: 700; color: var(--ink); }
+[data-style=ticker] #ranges small + small { font-size: 11px; color: var(--muted); }
+[data-style=ticker] #ranges small.up { color: var(--up); }
+[data-style=ticker] #ranges small.down { color: var(--down); }
+[data-style=ticker] #ranges button[aria-pressed=true] small { color: inherit; }
+#ranges small { display: none; }
 
 /* Setup and the wait for a first count: a garden in bud */
 [data-empty] #scene { height: 320px; }

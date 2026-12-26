@@ -7,7 +7,7 @@ A Chrome extension that shows your Google Scholar citations growing, in the styl
 ## Features
 
 - Total citations on the toolbar badge, refreshed on a schedule you choose
-- Six styles, switched from the popup or in Settings
+- Nine styles, switched from the popup or in Settings
 - What's new since your last visit, how that compares with the period before, and when to expect the next milestone
 - Gains over 10 days, 30 days, 180 days or all time; point at any style to look back in time
 - Save any style as a picture
@@ -21,12 +21,15 @@ Every style has to pass one test: cover the numbers, and you can still see where
 
 | Style | How it shows the trend |
 | --- | --- |
+| Bloom | A dot for every citation, oldest at the centre (above 5,000, each dot stands for a few). The columns below climb with your total; slide along them to rewind the flower. |
 | Garden | A flower for each stretch of time. Its height is your total by then, its size is what that stretch added, and every seed is a citation. |
 | Simple | One number, one line |
 | Summit | Your total is the mountain. Each band of color is the same number of citations, and the next peak is waiting. |
 | Poster | Your count at a few moments, each as large as it was. Bigger number, bigger type. |
 | Arcade | A staircase with you on top. New citations are coins. |
+| City | A tower for each stretch of time, as tall as your total by then. Its lit windows are what that stretch added. |
 | Journal | An abstract and a Figure 1, with your current pace carried forward |
+| Ticker | Your citations as a stock, with the gain for each range and how it compares with the one before |
 
 Point at any of them, or use the arrow keys, to look back in time.
 
@@ -52,7 +55,7 @@ Your profile ID, history and settings stay in Chrome's local storage. The extens
 | --- | --- |
 | `background.js` | Fetches the count, updates the badge and records history |
 | `popup.*`, `history.*`, `options.*` | The three pages |
-| `styles.js` | The six styles |
+| `styles.js` | The nine styles |
 | `stats.js` | Gains, trends, pace and milestones, worked out from the history |
 | `palette.js` | Builds each theme's colors for each style |
 | `common.js`, `ui.css`, `pages.css` | Shared storage, formatting and styles |
