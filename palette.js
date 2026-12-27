@@ -87,6 +87,18 @@ function paletteFor({ theme, hueShift = 0, depth = 100 }, dark, style) {
         paint: { paper, warm, main, dark: color(0.43, 0.13, 190) } };
     },
 
+    curve: () => { const look = plain(); return { ...look, ...rules(), pale: color(dark ? 0.46 : 0.84, dark ? 0.08 : 0.07) }; },
+    milestones: () => ({ ...plain(0.55), ...(dark ? { ground: 'oklch(0.215 0.008 70)', raised: 'oklch(0.29 0.01 70)', ink: '#f3efe6', muted: '#b3aca0' } : { ground: 'oklch(0.982 0.007 85)', raised: 'oklch(0.94 0.012 85)', ink: '#26221c', muted: '#6d665b' }) }),
+    pace: () => ({ ...plain(), ...rules(), pale: color(dark ? 0.38 : 0.88, dark ? 0.06 : 0.05), dim: color(dark ? 0.52 : 0.77, dark ? 0.09 : 0.09) }),
+    versus: () => ({ ...plain(0.62), ...rules(), lag: dark ? 'rgb(255 255 255 / 0.09)' : 'rgb(0 0 0 / 0.07)', past: dark ? '#8b8e94' : '#8f9297', older: dark ? '#4a4c51' : '#d3d5d8' }),
+    beads: () => (dark
+      ? { ground: color(0.25 + shade, 0.045, turn * 0.5), raised: color(0.33, 0.06, turn * 0.5), ink: color(0.96, 0.02), muted: color(0.80, 0.04), stroke: color(0.86, 0.13), string: color(0.55, 0.08), bead: color(0.62, 0.13) }
+      : { ground: color(0.935 + shade, 0.035), raised: color(0.88, 0.055), ink: color(0.27, 0.07, turn * 0.6), muted: color(0.44, 0.07, turn * 0.5), stroke: color(0.50, 0.18, turn * 0.5), string: color(0.70, 0.09), bead: color(0.74, 0.145) }),
+    levels: () => {
+      const main = dark ? color(0.50, 0.15) : color(cool ? 0.485 : 0.535, 0.17, turn * 0.35);
+      return { ...plain(), stroke: main, cut: 'rgb(255 255 255 / 0.38)', deep: main, onDeep: '#ffffff', onDeepSoft: color(0.965, 0.02) };
+    },
+
     simple: () => plain(),
     journal: () => plain(0.52),
 
@@ -111,6 +123,9 @@ function paletteFor({ theme, hueShift = 0, depth = 100 }, dark, style) {
       haze: color(0.75, 0.16).replace(')', ' / 0.42)'), hazeEnd: color(0.75, 0.16).replace(')', ' / 0.02)'), up: 'oklch(0.80 0.18 150)', down: 'oklch(0.74 0.16 25)'
     })
   };
+
+  // Hairlines for a chart: the scale, and the line it stands on.
+  function rules() { return dark ? { rule: '#313337', floor: '#55585e' } : { rule: '#e9e9e6', floor: '#b9babb' }; }
 
   // White paper, or the same in the dark, with the theme in the line.
   function plain(deepest = 0.68) {

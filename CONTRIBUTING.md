@@ -27,8 +27,8 @@ The project page runs the same popup in the browser, with `docs/page/chrome.js` 
 A style needs its own subject and its own technique: no two should look like the same picture drawn differently. It also has to pass one test. Cover the numbers, and you should still see whether citations are speeding up, steady or slowing down.
 
 1. Write a scene in `styles.js`. `plan` works out where everything goes, and `paint` draws it.
-2. List it in `STYLES` and `SCENES`.
-3. Give it colors for day and night in `palette.js`, and a layout in `popup.css` if it needs one.
+2. List it in `STYLES`, with its kind, and in `SCENES`. The menu shows four of each kind, so a new one means rethinking a row.
+3. Give it colors for day and night in `palette.js`, a layout in `popup.css` if it needs one, a small picture in `MINI_CHARTS`, and a line in `ABOUT` in `docs/page/page.js`.
 4. Try it with a handful of citations and with tens of thousands, in every range.
 
 ## Releasing

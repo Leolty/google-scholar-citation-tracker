@@ -7,8 +7,8 @@ const vm = require('node:vm');
 
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const context = vm.createContext({});
-vm.runInContext(`const DAY_MS = 864e5;${read('stats.js')};globalThis.stats = { splitInto, trendOf, rangeStart, gainIn, nextMilestone, pacePerDay, arrivalOf, passedMilestones };`, context);
-const { splitInto, trendOf, rangeStart, gainIn, nextMilestone, pacePerDay, arrivalOf, passedMilestones } = context.stats;
+vm.runInContext(`const DAY_MS = 864e5;${read('stats.js')};globalThis.stats = { splitInto, trendOf, rangeStart, gainIn, nextMilestone, pacePerDay, arrivalOf, passedMilestones, momentsOf, countAt };`, context);
+const { splitInto, trendOf, rangeStart, gainIn, nextMilestone, pacePerDay, arrivalOf, passedMilestones, momentsOf, countAt } = context.stats;
 
 const DAY = 864e5;
 const now = new Date(2026, 5, 15, 14).getTime();
@@ -58,4 +58,18 @@ test('every script parses, and the package has everything the pages load', () =>
   for (const page of ['popup.html', 'history.html', 'options.html']) {
     for (const [, file] of read(page).matchAll(/(?:src|href)="([^":#]+\.(?:js|css|png))"/g)) assert.ok(packed.includes(file), `${page} loads ${file}`);
   }
+});
+
+for (const range of ['10', '30', '180', 'all']) {
+  test(`the clean charts read real totals over ${range} days`, () => {
+    const moments = momentsOf(growing, range, 13, now);
+    assert.ok(moments.length <= 20 && moments.length >= 6);
+    assert.equal(moments.at(-1).v, 1300);
+    moments.slice(1).forEach((m, i) => assert.ok(m.t > moments[i].t && m.v >= moments[i].v));
+    for (const m of moments) assert.equal(m.v, m === moments.at(-1) ? 1300 : countAt(growing, m.t));
+  });
+}
+
+test('a day-old history still has a start and an end', () => {
+  assert.deepEqual(Array.from(momentsOf(history(1, () => 7), 'all', 13, now), (m) => m.v), [7, 7]);
 });

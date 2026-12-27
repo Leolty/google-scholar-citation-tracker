@@ -1,17 +1,23 @@
 // The project page. The popup on it is the extension's own, running on a made-up history.
 
-// How each picture is made, and how to read it, in the order they hang.
+// How each picture is made, and how to read it.
 const ABOUT = {
-  garden: ['Watercolor', 'Each flower is as tall as your total was by then, and as large as what it gained.'],
+  curve: ['A line and its dots', 'Your total over time, with a scale beside it. The curve never bulges past your real numbers.'],
+  milestones: ['Notes on a line', 'The day you passed each round number, and roughly when the next one is due.'],
+  beads: ['Beads on a string', 'The more a stretch of time added, the bigger its bead.'],
+  simple: ['One line', 'One number, one line. For people who like it quiet.'],
+  pace: ['A line and bars', 'Your total above, and what each stretch added below. Full color marks what beat your average.'],
+  versus: ['Two lines', 'This stretch of time against the one before it, both starting from zero.'],
+  journal: ['A printed page', 'An abstract and a Figure 1, with your current pace carried forward.'],
+  ticker: ['A trading screen', 'Your citations as a stock, with the gain for every range.'],
+  levels: ['One solid shape', 'Your total filled in, with a rule across it at every round number.'],
   bloom: ['Dots', 'A dot for every citation, the oldest in the middle. The columns below climb with your total.'],
   arcade: ['Pixel art', 'A staircase, with you on top of it. New citations are coins.'],
+  poster: ['Big type', 'Your count at a few moments, each printed as large as it was.'],
+  garden: ['Watercolor', 'Each flower is as tall as your total was by then, and as large as what it gained.'],
   city: ['Screen print', 'Towers as tall as your total, with windows lit by the citations each one gained.'],
   bamboo: ['Ink and brush', 'Every joint is the same number of citations, so a taller stalk really holds more.'],
-  hillside: ['Oil paint', 'The land is your history, under a sky that turns around the sun.'],
-  simple: ['One line', 'One number, one line. For people who like it quiet.'],
-  poster: ['Big type', 'Your count at a few moments, each printed as large as it was.'],
-  journal: ['A printed page', 'An abstract and a Figure 1, with your current pace carried forward.'],
-  ticker: ['A trading screen', 'Your citations as a stock, with the gain for every range.']
+  hillside: ['Oil paint', 'The land is your history, under a sky that turns around the sun.']
 };
 
 /* A made-up history that ends today at the count you choose */
@@ -106,10 +112,11 @@ function showBadge() {
   $('badge').textContent = formatCount(count);
 }
 
-/* Every style, painted small from the same history */
+/* Every style, painted from the same history, and small as in the extension's own menu */
 
 const CARD = { w: 440, h: 460 };
-const styles = Object.keys(ABOUT);
+const styles = Object.keys(STYLES);
+const canvases = {};
 
 function choose(style) {
   setStored({ popupStyle: style });
@@ -117,22 +124,33 @@ function choose(style) {
   if (top < 0 || bottom > innerHeight + 200) $('stage').scrollIntoView();
 }
 
-for (const style of styles) {
-  const [made, text] = ABOUT[style];
-  const card = document.createElement('button');
-  const canvas = Object.assign(document.createElement('canvas'), { width: CARD.w, height: CARD.h });
-  const parts = [['strong', STYLES[style].name], ['em', made], ['span', text]].map(([tag, words]) => Object.assign(document.createElement(tag), { textContent: words }));
-  card.append(canvas, ...parts);
-  const small = document.createElement('button');
-  small.title = STYLES[style].name;
-  small.setAttribute('aria-label', STYLES[style].name);
-  small.append(Object.assign(document.createElement('canvas'), { width: 108, height: 108 }));
-  for (const [button, host] of [[card, 'cards'], [small, 'strip']]) {
-    button.type = 'button';
-    button.dataset.pick = style;
-    button.addEventListener('click', () => choose(style));
-    $(host).append(button);
+const make = (tag, props = {}, ...inside) => {
+  const element = Object.assign(document.createElement(tag), props);
+  element.append(...inside);
+  return element;
+};
+
+function choice(style, props, ...inside) {
+  const button = make('button', { type: 'button', ...props }, ...inside);
+  button.dataset.pick = style;
+  button.addEventListener('click', () => choose(style));
+  return button;
+}
+
+for (const [kind, text] of Object.entries(KINDS)) {
+  const four = make('div', { className: 'four' });
+  const small = make('div');
+  for (const style of styles.filter((s) => STYLES[s].kind === kind)) {
+    const { name } = STYLES[style];
+    const [made, about] = ABOUT[style];
+    const card = make('canvas', { width: CARD.w, height: CARD.h });
+    const mini = make('canvas');
+    canvases[style] = { card, mini };
+    four.append(choice(style, {}, card, make('strong', { textContent: name }), ' ', make('em', { textContent: made }), make('span', { textContent: about })));
+    small.append(choice(style, { title: name, ariaLabel: name }, mini));
   }
+  $('cards').append(make('div', { className: 'kind' }, make('div', {}, make('h3', { textContent: kind }), make('p', { textContent: text })), four));
+  $('strip').append(small);
 }
 
 // One a frame, round and round until all are up to date, so nothing on the page stutters.
@@ -146,15 +164,13 @@ function paintAll() {
 
 function paintNext() {
   const style = styles[next];
-  const card = $('cards').children[next].firstElementChild;
+  const { card, mini } = canvases[style];
   const history = demo.store.citationHistory;
   const look = { ...lookFor(style), ...paletteFor({ theme: demo.colors[style] }, demo.dark.matches, style) };
   paintCard(style, card.getContext('2d'), CARD.w, CARD.h, { points: toPoints(history), count, range: 'all' }, look);
-  // The most telling part of it for the small one: x, y and size.
-  const crop = { bloom: [70, 0, 300], arcade: [258, 96, 168], simple: [150, 130, 290], poster: [0, 60, 400], journal: [130, 170, 250], ticker: [150, 120, 250] }[style] ?? [190, 30, 250];
-  const thumb = $('strip').children[next].firstElementChild.getContext('2d');
-  thumb.imageSmoothingQuality = 'high';
-  thumb.drawImage(card, crop[0], crop[1], crop[2], crop[2], 0, 0, 108, 108);
+  const wears = `${demo.colors[style]} ${demo.dark.matches}`;
+  if (mini.dataset.wears !== wears) paintMini(style, mini, look); // the same whatever the history
+  mini.dataset.wears = wears;
   next = (next + 1) % styles.length;
   unpainted--;
   if (unpainted) requestAnimationFrame(() => setTimeout(paintNext));

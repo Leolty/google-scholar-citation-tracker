@@ -12,19 +12,32 @@
 //     view.shown    the count to show
 // model: { points, count, goal, range, base }, where base is the count at your last visit
 
-const STYLES = {
-  bloom: { name: 'Bloom', note: 'Grows dot by dot' },
-  garden: { name: 'Garden', note: 'Watercolor flowers' },
-  arcade: { name: 'Arcade', note: 'Pixels, one step up at a time' },
-  city: { name: 'City', note: 'A print, lit by new citations' },
-  bamboo: { name: 'Bamboo', note: 'Ink and brush, joint by joint' },
-  hillside: { name: 'Hillside', note: 'Oil paint, turning sky' },
-  simple: { name: 'Simple', note: 'One number, one line' },
-  poster: { name: 'Poster', note: 'Bigger number, bigger type' },
-  journal: { name: 'Journal', note: 'Set like a page from a paper' },
-  ticker: { name: 'Ticker', note: 'Your citations as a stock' }
+// Four kinds of four, in the order they are shown.
+const KINDS = {
+  Clean: 'A line you can read at a glance',
+  Detailed: 'Comparisons and figures',
+  Graphic: 'Bold shapes and big type',
+  Painted: 'Watercolor, print, ink and oil'
 };
-const DEFAULT_STYLE = 'bloom';
+const STYLES = {
+  curve: { name: 'Curve', note: 'A line, its dots and a scale', kind: 'Clean' },
+  milestones: { name: 'Milestones', note: 'The day you passed each round number', kind: 'Clean' },
+  beads: { name: 'Beads', note: 'The more it added, the bigger the bead', kind: 'Clean' },
+  simple: { name: 'Simple', note: 'One number, one line', kind: 'Clean' },
+  pace: { name: 'Pace', note: 'Whether you’re speeding up', kind: 'Detailed' },
+  versus: { name: 'Versus', note: 'You against the time before', kind: 'Detailed' },
+  journal: { name: 'Journal', note: 'Set like a page from a paper', kind: 'Detailed' },
+  ticker: { name: 'Ticker', note: 'Your citations as a stock', kind: 'Detailed' },
+  levels: { name: 'Levels', note: 'One solid shape, cut at round numbers', kind: 'Graphic' },
+  bloom: { name: 'Bloom', note: 'Grows dot by dot', kind: 'Graphic' },
+  arcade: { name: 'Arcade', note: 'Pixels, one step up at a time', kind: 'Graphic' },
+  poster: { name: 'Poster', note: 'Bigger number, bigger type', kind: 'Graphic' },
+  garden: { name: 'Garden', note: 'Watercolor flowers', kind: 'Painted' },
+  city: { name: 'City', note: 'A print, lit by new citations', kind: 'Painted' },
+  bamboo: { name: 'Bamboo', note: 'Ink and brush, joint by joint', kind: 'Painted' },
+  hillside: { name: 'Hillside', note: 'Oil paint, turning sky', kind: 'Painted' }
+};
+const DEFAULT_STYLE = 'curve';
 const RENAMED = { watercolor: 'garden', ink: 'bamboo', oil: 'hillside', print: 'city' }; // as 3.4.0 called them
 const styleOf = ({ popupStyle }) => [popupStyle, RENAMED[popupStyle]].find((style) => Object.hasOwn(STYLES, style)) ?? DEFAULT_STYLE;
 
@@ -1230,14 +1243,640 @@ class TickerScene extends Scene {
   }
 }
 
+/* The clean line charts: Curve, Milestones, Pace, Versus, Beads and Levels. Each answers
+   its own question, and they share one honest curve. */
+
+// Gives each point its slope, so the smooth line through all of them never rises or dips
+// between two points more than the points do (a monotone cubic).
+function bend(pts) {
+  const rise = pts.slice(1).map((p, i) => (p.y - pts[i].y) / Math.max(1e-6, p.x - pts[i].x));
+  pts.forEach((p, i) => {
+    const a = rise[i - 1] ?? rise[i];
+    const b = rise[i] ?? a;
+    const before = i ? p.x - pts[i - 1].x : 1;
+    const after = pts[i + 1] ? pts[i + 1].x - p.x : 1;
+    p.m = a * b > 0 ? (3 * (before + after)) / ((2 * after + before) / a + (after + 2 * before) / b) : 0;
+  });
+  return pts;
+}
+function traceBend(ctx, pts) {
+  pts.forEach((p, i) => {
+    if (!i) return ctx.lineTo(p.x, p.y);
+    const o = pts[i - 1];
+    const third = (p.x - o.x) / 3;
+    ctx.bezierCurveTo(o.x + third, o.y + o.m * third, p.x - third, p.y - p.m * third, p.x, p.y);
+  });
+}
+// The spot on the line at a sliding view.at
+function onBend(pts, at) {
+  const i = Math.min(pts.length - 1, Math.floor(at));
+  const [a, b] = [pts[i], pts[i + 1]];
+  if (!b) return { x: a.x, y: a.y };
+  const s = at - i;
+  const wide = b.x - a.x;
+  return {
+    x: a.x + wide * s,
+    y: a.y * (1 + 2 * s) * (1 - s) ** 2 + wide * a.m * s * (1 - s) ** 2 + b.y * s * s * (3 - 2 * s) + wide * b.m * s * s * (s - 1)
+  };
+}
+
+// Draws once up to the moment you point at, and once, faded, after it.
+function thenFaded(ctx, x, { built }, w, h, fade, draw) {
+  for (const [from, to, alpha] of [[-20, x, 1], [x, built < 1 ? x : w + 20, fade]]) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(from, -20, to - from, h + 40);
+    ctx.clip();
+    ctx.globalAlpha = alpha;
+    draw();
+    ctx.restore();
+  }
+}
+
+// Round numbers to rule a chart with. The scale starts on one and ends at the highest value.
+function rulesFor(values, count) {
+  let low = Math.min(...values);
+  let high = Math.max(...values);
+  if (high - low < 2) { low = Math.max(0, low - 1); high += 1; }
+  const step = niceStep(high - low, count);
+  low = Math.floor(low / step) * step;
+  const rows = [];
+  for (let v = low; v <= high; v += step) rows.push(v);
+  return { low, high, rows, step };
+}
+
+// Dates under a line: today, then back from it as often as they fit.
+function datesUnder(spots, x, left, right, gap = 58) {
+  const long = spots.at(-1).t - spots[0].t > 300 * DAY_MS;
+  const years = spots.at(-1).t - spots[0].t > 900 * DAY_MS;
+  const text = years ? (t) => String(new Date(t).getFullYear()) : long ? (t) => new Date(t).toLocaleDateString(undefined, { month: 'short' }) : shortDate;
+  if (years) return dateMarks(spots[0].t, spots.at(-1).t, x, left, right).map((m) => ({ ...m, align: 'center' }));
+  const marks = [{ x: right, text: 'Today', align: 'right' }];
+  const every = Math.ceil(gap / ((x(spots.at(-1).t) - x(spots[0].t)) / (spots.length - 1)));
+  for (let i = spots.length - 1 - every; i >= 0; i -= every) {
+    const mark = { x: Math.max(left + 14, x(spots[i].t)), text: text(spots[i].t), align: 'center' };
+    if (x(spots[i].t) > left - 1 && mark.x < right - 52 && mark.text !== marks.at(-1).text) marks.push(mark);
+  }
+  return marks;
+}
+
+// A range longer than the history is all of it.
+const rangeWithin = ({ points, range }) => (rangeStart(points, range) < startOfDay(points[0].t) ? 'all' : range);
+
+function disc(ctx, x, y, r, fill, ring, width = 2) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, 7);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (ring) { ctx.lineWidth = width; ctx.strokeStyle = ring; ctx.stroke(); }
+}
+// New citations: one ring opens around today and is gone.
+function ping(ctx, x, y, color, arrived) {
+  if (arrived >= 1) return;
+  ctx.save();
+  ctx.globalAlpha = 0.7 * (1 - arrived);
+  disc(ctx, x, y, 6 + 18 * easeOut(arrived), null, color, 2);
+  ctx.restore();
+}
+const spotStops = (spots, count) => spots.map((p, i) => ({ x: p.x, count: p.v, lines: i < spots.length - 1 ? [onDay(p.t), sinceThen(count - p.v)] : [onDay(p.t)] }));
+
+/* Curve: the chart most people have in mind. A line, its dots, a few numbers beside it. */
+
+class CurveScene extends Scene {
+  static plan(model, w, h) {
+    const spots = momentsOf(model.points, model.range, 13);
+    const { low, high, rows } = rulesFor(spots.map((p) => p.v), 4);
+    const left = formatCount(rows.at(-1)).length * 7 + 12;
+    const right = w - 7;
+    const top = 12;
+    const bottom = h - 26;
+    const start = spots[0].t;
+    const x = (t) => left + 6 + ((t - start) / (spots.at(-1).t - start)) * (right - left - 6);
+    const y = (v) => bottom - ((v - low) / (high - low)) * (bottom - top);
+    for (const p of spots) { p.x = x(p.t); p.y = y(p.v); }
+    return { w, h, left, bottom, spots: bend(spots), rows: rows.map((v) => ({ y: y(v), text: formatCount(v) })), marks: datesUnder(spots, x, left, w), stops: spotStops(spots, model.count) };
+  }
+
+  static paint(ctx, { w, h, left, bottom, spots, rows, marks }, palette, view) {
+    const here = onBend(spots, view.at);
+    const last = spots.length - 1;
+    ctx.lineWidth = 1;
+    ctx.font = `12px ${palette.numberFont}`;
+    ctx.textAlign = 'left';
+    for (const [i, row] of rows.entries()) {
+      ctx.strokeStyle = i ? palette.rule : palette.floor;
+      ctx.beginPath();
+      ctx.moveTo(left, Math.round(row.y) + 0.5);
+      ctx.lineTo(w, Math.round(row.y) + 0.5);
+      ctx.stroke();
+      ctx.fillStyle = palette.muted;
+      ctx.fillText(row.text, 0, row.y + 4);
+    }
+    writeMarks(ctx, marks, h - 4, palette.mainFont, palette.muted);
+    if (view.built === 1 && view.at < last - 0.02) {
+      ctx.strokeStyle = palette.stroke;
+      ctx.beginPath();
+      ctx.moveTo(here.x, here.y);
+      ctx.lineTo(here.x, bottom);
+      ctx.stroke();
+    }
+    thenFaded(ctx, here.x, view, w, h, 0.3, () => {
+      ctx.beginPath();
+      traceBend(ctx, spots);
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = palette.stroke;
+      ctx.stroke();
+    });
+    spots.forEach((p, i) => {
+      if (view.built < 1 && i > view.at) return;
+      disc(ctx, p.x, p.y, 3.6, palette.ground, i > view.at + 0.5 ? palette.pale : palette.stroke, 2);
+    });
+    ping(ctx, here.x, here.y, palette.stroke, view.arrived);
+    disc(ctx, here.x, here.y, 6, palette.stroke, palette.ground, 2.5);
+  }
+}
+
+/* Milestones: no axis. The line carries its own round numbers, each with the day you passed it. */
+
+class MilestonesScene extends Scene {
+  static plan(model, w, h, palette) {
+    const { points, range, count } = model;
+    const spots = momentsOf(points, range, 13);
+    const [start, end] = [spots[0], spots.at(-1)];
+    const { step } = rulesFor(spots.map((p) => p.v), 5);
+    const passed = [];
+    let best = start.v;
+    for (const p of points) {
+      if (p.t <= start.t || p.v <= best) continue;
+      const value = Math.floor(p.v / step) * step;
+      // On the day's own spot, so a short range doesn't kink
+      const t = Math.min(end.t, startOfDay(p.t, 1) - 1);
+      if (value > best) passed.push({ t, v: countAt(points, t), value });
+      best = p.v;
+    }
+    const near = (end.t - start.t) / 30;
+    if (passed.at(-1)?.t === end.t) spots.pop();
+    const all = [...spots.filter((s) => !passed.some((p) => Math.abs(p.t - s.t) < near) || s === start || s === end), ...passed].sort((a, b) => a.t - b.t);
+
+    // The next one, if there's room to draw it to scale.
+    const pace = pacePerDay(points);
+    const next = (Math.floor(count / step) + 1) * step;
+    const wait = ((next - count) / pace) * DAY_MS;
+    const share = wait / (end.t - start.t);
+    const ahead = pace > 0 && share > 0.045 && share < 0.32 ? { t: end.t + wait, v: next, value: next } : null;
+
+    const values = all.map((p) => p.v);
+    const low = Math.min(...values);
+    const high = Math.max(...values, ahead?.v ?? 0);
+    const [top, bottom] = [16, h - 42];
+    const x = (t) => 5 + ((t - start.t) / ((ahead?.t ?? end.t) - start.t)) * (w - 13);
+    const y = (v) => (high > low ? bottom - ((v - low) / (high - low)) * (bottom - top) : (top + bottom) / 2);
+    for (const p of [...all, ...(ahead ? [ahead] : [])]) { p.x = x(p.t); p.y = y(p.v); }
+    const label = (end.t - start.t > 300 * DAY_MS ? inMonth : shortDate);
+    measuring.font = `600 15px ${palette.numberFont}`;
+    // With no round number passed, say where it started.
+    const marked = passed.length || start.v === count ? passed : [{ ...start, value: start.v }];
+    const tags = [...marked, ...(ahead ? [ahead] : [])].map((p) => {
+      const wide = measuring.measureText(formatCount(p.value)).width;
+      return { ...p, wide, left: p.x > wide + (p === ahead ? 150 : 96), text: p === ahead ? `around ${label(p.t)}` : label(p.t + (p.t === start.t ? 1 : 0)), order: Math.max(0, all.indexOf(p)), ahead: p === ahead, falling: p.v > count };
+    });
+    return { w, h, spots: bend(all), tags, end, ahead, stops: spotStops(all, count).map((s, i) => (all[i].value ? { ...s, lines: [`passed ${formatCount(all[i].value)} on ${onDay(all[i].t)}`] } : s)),
+      marks: endMarks(start.t + 1, 0, w).map((m) => (m.text === 'Today' && ahead ? { x: end.x, text: 'Today', align: end.x > w - 24 ? 'right' : 'center' } : m)) };
+  }
+
+  static paint(ctx, { w, h, spots, tags, end, ahead, marks }, palette, view) {
+    const here = onBend(spots, view.at);
+    writeMarks(ctx, marks, h - 4, palette.mainFont, palette.muted);
+    thenFaded(ctx, here.x, view, end.x, h, 0.3, () => {
+      ctx.beginPath();
+      traceBend(ctx, spots);
+      ctx.lineWidth = 1.75;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = palette.stroke;
+      ctx.stroke();
+    });
+    if (ahead && view.built === 1) {
+      ctx.setLineDash([1.5, 5]);
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 1.75;
+      ctx.strokeStyle = palette.stroke;
+      ctx.beginPath();
+      ctx.moveTo(end.x, end.y);
+      ctx.lineTo(ahead.x, ahead.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    for (const tag of tags) {
+      if (view.built < 1 && (tag.ahead || tag.order > view.at)) continue;
+      ctx.globalAlpha = !tag.ahead && tag.order > view.at + 0.5 ? 0.35 : 1;
+      disc(ctx, tag.x, tag.y, tag.ahead ? 4 : 4.5, tag.ahead ? palette.ground : palette.stroke, tag.ahead ? palette.stroke : palette.ground, tag.ahead ? 1.75 : 2);
+      const side = tag.left ? -1 : 1;
+      const y = tag.y + (tag.left || tag.falling ? -4 : 21); // the line is never above to the left, or below to the right
+      ctx.textAlign = tag.left ? 'right' : 'left';
+      ctx.font = `600 15px ${palette.numberFont}`;
+      ctx.fillStyle = tag.ahead ? palette.muted : palette.ink;
+      ctx.fillText(formatCount(tag.value), tag.x + side * 9, y);
+      ctx.font = `italic 13px ${palette.mainFont}`;
+      ctx.fillStyle = palette.muted;
+      ctx.fillText(tag.text, tag.x + side * (tag.wide + 16), y);
+      ctx.globalAlpha = 1;
+    }
+    ping(ctx, here.x, here.y, palette.stroke, view.arrived);
+    disc(ctx, here.x, here.y, 6, palette.stroke, palette.ground, 2.5);
+  }
+}
+
+/* Pace: the total above, and what each stretch added below. Every bar covers the same number of days. */
+
+class PaceScene extends Scene {
+  static plan(model, w, h) {
+    const parts = splitInto(model.points, rangeWithin(model), 17, Date.now(), [1, 2, 7, 14, 30, 91, 182, 365]);
+    const values = [parts[0].from, ...parts.map((p) => p.to)];
+    const { low, high, rows } = rulesFor(values, 3);
+    const right = w - 14 - formatCount(high).length * 7;
+    const slot = right / parts.length;
+    const line = { top: 10, bottom: Math.round(h * 0.54) };
+    const bars = { top: line.bottom + 46, bottom: h - 24 };
+    const y = (v) => line.bottom - ((v - low) / (high - low)) * (line.bottom - line.top);
+    const spots = bend(values.map((v, i) => ({ x: 4 + i * ((right - 4) / parts.length), y: y(v), v })));
+    const most = Math.max(1, ...parts.map((p) => p.gain));
+    const least = Math.min(0, ...parts.map((p) => p.gain));
+    const by = (v) => bars.bottom - ((v - least) / (most - least)) * (bars.bottom - bars.top);
+    const days = Math.round((parts.at(-1).end - parts.at(-1).start) / DAY_MS);
+    const mean = parts.reduce((sum, p) => sum + p.gain, 0) / parts.length;
+    return { w, h, right, slot, line, bars, spots, parts, rows: rows.map((v) => ({ y: y(v), text: formatCount(v) })), zero: by(0), by, mean, days,
+      marks: endMarks(Math.max(parts[0].start, model.points[0].t), 0, right),
+      stops: parts.map((p, i) => ({ x: spots[i + 1].x - slot / 2, count: p.to, lines: [gainText(p.gain), days === 1 ? onDay(p.start) : betweenDays(p.start, p.end)] })) };
+  }
+
+  static hit({ stops, slot }, x) { return Math.max(0, Math.min(stops.length - 1, Math.floor((x - stops[0].x + slot / 2) / slot))); }
+
+  static paint(ctx, plan, palette, view) {
+    const { w, h, right, slot, line, bars, spots, parts, rows, by, zero, mean, days, marks } = plan;
+    const chosen = Math.round(view.at);
+    ctx.lineWidth = 1;
+    ctx.font = `12px ${palette.numberFont}`;
+    ctx.textAlign = 'right';
+    for (const row of rows) {
+      ctx.strokeStyle = palette.rule;
+      ctx.beginPath();
+      ctx.moveTo(0, Math.round(row.y) + 0.5);
+      ctx.lineTo(right, Math.round(row.y) + 0.5);
+      ctx.stroke();
+      ctx.fillStyle = palette.muted;
+      ctx.fillText(row.text, w, row.y + 4);
+    }
+    // The line, with the stretch you point at in colour
+    ctx.lineCap = ctx.lineJoin = 'round';
+    const here = onBend(spots, view.at + 1);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-10, -10, (view.built < 1 ? here.x : w) + 10, h);
+    ctx.clip();
+    ctx.beginPath();
+    traceBend(ctx, spots);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = palette.ink;
+    ctx.stroke();
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(here.x - slot, -10, slot, h);
+    ctx.clip();
+    ctx.beginPath();
+    traceBend(ctx, spots);
+    ctx.lineWidth = 4.5;
+    ctx.strokeStyle = palette.stroke;
+    ctx.stroke();
+    ctx.restore();
+    ping(ctx, here.x, here.y, palette.stroke, view.arrived);
+    disc(ctx, here.x, here.y, 5, palette.stroke, palette.ground, 2);
+
+    ctx.textAlign = 'left';
+    ctx.font = `600 12px ${palette.mainFont}`;
+    ctx.fillStyle = palette.ink;
+    ctx.fillText(`New every ${{ 1: 'day', 7: 'week', 14: '2 weeks', 91: '3 months', 182: '6 months', 365: 'year' }[days] ?? `${days} days`}`, 0, line.bottom + 24);
+    parts.forEach((p, i) => {
+      const grown = view.built < 1 ? easeOut(turnOf(view.built, i, parts.length)) : 1;
+      const [a, b] = [zero, between(zero, by(p.gain), grown)];
+      const tall = Math.abs(a - b);
+      ctx.save();
+      ctx.beginPath();
+      if (tall < 1) ctx.rect(i * slot + 1.5, zero - 1, slot - 3, 1);
+      else ctx.roundRect(i * slot + 1.5, Math.min(a, b), slot - 3, tall, p.gain > 0 ? [2, 2, 0, 0] : [0, 0, 2, 2]);
+      ctx.clip();
+      ctx.fillStyle = i === chosen ? palette.dim : palette.pale;
+      ctx.fillRect(i * slot, 0, slot, h);
+      ctx.fillStyle = palette.stroke; // whatever beats your average
+      if (mean > 0) ctx.fillRect(i * slot, 0, slot, by(mean));
+      ctx.restore();
+    });
+    if (view.built === 1) {
+      const p = parts[chosen];
+      ctx.font = `600 12px ${palette.numberFont}`;
+      const text = formatChange(p.gain) || '0';
+      const half = ctx.measureText(text).width / 2;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = palette.ink;
+      const x = Math.min(right - half, Math.max(half, (chosen + 0.5) * slot));
+      const under = parts.filter((_, i) => (i + 1) * slot > x - half - 2 && i * slot < x + half + 2); // it can be wider than its bar
+      ctx.fillText(text, x, Math.min(zero, ...under.map((q) => by(q.gain)), mean > 0 ? by(mean) : h) - 6); // clear of the average too
+    }
+    if (mean > 0 && view.built === 1) {
+      const y = Math.round(by(mean)) + 0.5;
+      ctx.setLineDash([3, 3]);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = palette.ink;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(right, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = palette.muted;
+      ctx.font = `12px ${palette.numberFont}`;
+      ctx.fillText('avg', w, y - 1);
+      ctx.fillText(mean < 10 ? mean.toFixed(1) : formatCount(Math.round(mean)), w, y + 12);
+    }
+    writeMarks(ctx, marks, h - 4, palette.mainFont, palette.muted);
+  }
+}
+
+/* Versus: this stretch against the ones before it, all starting from zero. The gap is your lead. */
+
+class VersusScene extends Scene {
+  static plan(model, w, h, palette) {
+    const { points } = model;
+    const range = rangeWithin(model);
+    const now = Date.now();
+    const first = points[0].t;
+    const tracked = Math.round((startOfDay(now, 1) - startOfDay(first)) / DAY_MS);
+    const long = range === 'all' ? (tracked >= 730 ? 365 : Math.max(1, Math.floor(tracked / 2))) : Number(range);
+    const lapStart = (k) => startOfDay(now, 1 - long * (k + 1));
+    // Only stretches tracked from start to end, or the comparison wouldn't be fair
+    const laps = [0, 1, 2, 3, 4].slice(0, range === 'all' ? 5 : 2).filter((k) => !k || lapStart(k) >= startOfDay(first));
+    const beats = Math.min(long, 12);
+    const runs = laps.map((k) => {
+      const start = Math.max(lapStart(k), first);
+      return Array.from({ length: beats + 1 }, (_, i) => {
+        const t = i ? startOfDay(lapStart(k), Math.round((i * long) / beats)) - 1 : start;
+        return { share: i / beats, t, v: countAt(points, t) - countAt(points, start) };
+      });
+    });
+    const values = runs.flat().map((p) => p.v);
+    const { low, high, rows } = rulesFor([0, ...values], 3);
+    measuring.font = `700 18px ${palette.numberFont}`;
+    const [left, right, top, bottom] = [2, w - 14 - Math.max(...runs.map((run) => measuring.measureText(formatChange(run.at(-1).v)).width)), 12, h - 26];
+    const x = (s) => left + s * (right - left);
+    const y = (v) => bottom - ((v - low) / (high - low)) * (bottom - top);
+    for (const run of runs) { for (const p of run) { p.x = x(p.share); p.y = y(p.v); } bend(run); }
+    // The numbers at the ends, pushed apart where they'd touch
+    const ends = runs.map((run, i) => ({ i, y: run.at(-1).y, text: formatChange(run.at(-1).v) || '0' })).sort((a, b) => a.y - b.y);
+    ends.forEach((e, i) => { e.at = i ? Math.max(e.y, ends[i - 1].at + 16) : e.y; });
+    const over = ends.at(-1).at - (bottom + 2);
+    if (over > 0) for (let i = ends.length - 1; i >= 0; i--) ends[i].at = Math.min(ends[i].at, (ends[i + 1]?.at ?? bottom + 18) - 16);
+    const [mine, theirs] = runs;
+    const span = long === 365 ? '12 months' : long === 1 ? 'day' : `${long} days`;
+    return { w, h, right, bottom, runs, ends, rows: rows.map((v) => ({ y: y(v), text: formatCount(v), v })), span,
+      stops: mine.map((p, i) => ({ x: p.x, count: countAt(points, p.t), lines: [onDay(p.t), theirs ? `${formatChange(p.v) || 0}, against ${formatChange(theirs[i].v) || 0} by then` : gainText(p.v)] })) };
+  }
+
+  static paint(ctx, { w, h, right, bottom, runs, ends, rows, span }, palette, view) {
+    const [mine, theirs] = runs;
+    const here = onBend(mine, view.at);
+    const reach = view.built < 1 ? here.x : w;
+    for (const row of rows) {
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = row.v ? palette.rule : palette.floor;
+      ctx.beginPath();
+      ctx.moveTo(0, Math.round(row.y) + 0.5);
+      ctx.lineTo(right, Math.round(row.y) + 0.5);
+      ctx.stroke();
+    }
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-10, -20, reach + 10, h + 40);
+    ctx.clip();
+    if (theirs) {
+      // Your lead in colour, a lag in grey
+      const side = (run, edge) => {
+        ctx.beginPath();
+        ctx.moveTo(run[0].x, edge);
+        traceBend(ctx, run);
+        ctx.lineTo(run.at(-1).x, edge);
+        ctx.closePath();
+      };
+      for (const [a, b, fill] of [[h, 0, palette.wash], [0, h, palette.lag]]) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(-10, -20, here.x + 10, h + 40);
+        ctx.clip();
+        side(mine, a);
+        ctx.clip();
+        side(theirs, b);
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    ctx.lineCap = ctx.lineJoin = 'round';
+    runs.slice(1).reverse().forEach((run, i, all) => {
+      ctx.beginPath();
+      traceBend(ctx, run);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = i === all.length - 1 ? palette.past : palette.older;
+      ctx.stroke();
+    });
+    ctx.restore();
+    thenFaded(ctx, here.x, view, w, h, 0.25, () => {
+      ctx.beginPath();
+      traceBend(ctx, mine);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = palette.stroke;
+      ctx.stroke();
+    });
+    if (theirs && view.built === 1) {
+      const then = onBend(theirs, view.at);
+      ctx.beginPath();
+      ctx.moveTo(here.x, here.y);
+      ctx.lineTo(then.x, then.y);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = palette.stroke;
+      ctx.stroke();
+      disc(ctx, then.x, then.y, 4.5, palette.past, palette.ground, 2);
+    }
+    ping(ctx, here.x, here.y, palette.stroke, view.arrived);
+    disc(ctx, here.x, here.y, 7, palette.stroke, palette.ground, 2.5);
+    if (view.built === 1) {
+      ctx.textAlign = 'left';
+      for (const e of ends) {
+        ctx.font = `700 ${e.i ? 14 : 18}px ${palette.numberFont}`;
+        ctx.fillStyle = e.i ? palette.muted : palette.ink;
+        ctx.fillText(e.text, right + 12, e.at + 5);
+      }
+    }
+    // The key says which is which.
+    ctx.font = `13px ${palette.mainFont}`;
+    ctx.textAlign = 'left';
+    let x = 0;
+    for (const [color, text, wide] of [[palette.stroke, `last ${span}`, 4], ...(theirs ? [[palette.past, `the ${span} before`, 2.5]] : []), ...(runs.length > 2 ? [[palette.older, 'and earlier', 2.5]] : [])]) {
+      ctx.lineWidth = wide;
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x + 2, h - 8);
+      ctx.lineTo(x + 14, h - 8);
+      ctx.stroke();
+      ctx.fillStyle = palette.muted;
+      ctx.fillText(text, x + 20, h - 4);
+      x += ctx.measureText(text).width + 34;
+    }
+  }
+}
+
+/* Beads: a string of beads. Where one hangs is your total, and how big it is, what it added. */
+
+class BeadsScene extends Scene {
+  static plan(model, w, h) {
+    const parts = splitInto(model.points, rangeWithin(model), 13, Date.now(), [1, 3, 7, 14, 30]);
+    const values = parts.map((p) => p.to);
+    const [low, high] = [Math.min(...values, parts[0].from), Math.max(...values)];
+    const widest = Math.min(19, (w / parts.length) * 0.5);
+    const most = Math.max(1, ...parts.map((p) => Math.abs(p.gain)));
+    const [top, bottom] = [widest + 22, h - 44 - widest];
+    const y = (v) => (high > low ? bottom - ((v - low) / (high - low)) * (bottom - top) : (top + bottom) / 2);
+    const edge = widest * 1.12 + 1; // the one you point at swells a little
+    const x = (i) => edge + (parts.length > 1 ? i / (parts.length - 1) : 1) * (w - 2 * edge);
+    const spots = parts.map((p, i) => ({ x: x(i), y: y(p.to), r: p.gain ? Math.max(4, widest * Math.sqrt(Math.abs(p.gain) / most)) : 2.5, gain: p.gain, v: p.to }));
+    if (spots.length === 1) spots.unshift({ ...spots[0], x: edge, y: y(parts[0].from), r: 2.5, gain: 0 });
+    const days = Math.round((parts.at(-1).end - parts.at(-1).start) / DAY_MS);
+    const stops = spots.map((s, i) => { const p = parts[Math.max(0, i - spots.length + parts.length)]; return { x: s.x, count: s.v, lines: [gainText(p.gain), days === 1 ? onDay(p.start) : betweenDays(p.start, p.end)] }; });
+    return { w, h, spots: bend(spots), stops, marks: endMarks(Math.max(parts[0].start, model.points[0].t), 0, w) };
+  }
+
+  static paint(ctx, { w, h, spots, marks }, palette, view) {
+    const here = onBend(spots, view.at);
+    const chosen = Math.round(view.at);
+    writeMarks(ctx, marks, h - 4, palette.mainFont, palette.muted);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-10, -10, (view.built < 1 ? here.x : w) + 20, h + 20);
+    ctx.clip();
+    ctx.beginPath();
+    traceBend(ctx, spots);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = palette.string;
+    ctx.stroke();
+    ctx.restore();
+    spots.forEach((p, i) => {
+      const grown = view.built < 1 ? pop(clamp((view.at - i + 1) / 2)) : 1;
+      if (grown <= 0) return;
+      const near = Math.max(0, 1 - Math.abs(view.at - i));
+      const r = p.r * grown * (1 + 0.12 * near);
+      if (p.gain < 0) disc(ctx, p.x, p.y, Math.max(0.5, r - 1), palette.ground, palette.stroke, 2);
+      else disc(ctx, p.x, p.y, r, i === chosen ? palette.stroke : palette.bead);
+    });
+    ping(ctx, here.x, here.y, palette.stroke, view.arrived);
+    if (view.built === 1) {
+      const p = spots[chosen];
+      const text = formatChange(p.gain) || '0';
+      ctx.font = `700 15px ${palette.numberFont}`;
+      const half = ctx.measureText(text).width / 2;
+      // Clear of the line: above and to the left where it climbs, below where it falls
+      const climbs = spots[chosen + 1]?.y < p.y - 3;
+      const falls = !climbs && spots[chosen - 1]?.y < p.y - 3;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = palette.ink;
+      ctx.fillText(text, Math.min(w - half, Math.max(half, p.x - (climbs || falls ? half : 0))), falls ? p.y + p.r + 18 : p.y - p.r - 8);
+    }
+  }
+}
+
+/* Levels: one solid shape. Each white rule starts on the day you passed that number. */
+
+class LevelsScene extends Scene {
+  static plan(model, w, h) {
+    const spots = momentsOf(model.points, model.range, 12);
+    const values = spots.map((p) => p.v);
+    const base = model.card ? h - 34 : h - 118;
+    const [start, end] = [spots[0].t, spots.at(-1).t];
+    const x = (t) => ((t - start) / (end - start)) * (w - 26);
+    for (const p of spots) p.x = x(p.t);
+    const y = climb(spots, { floor: base - 34, top: 76, zero: model.range === 'all', corner: 150, width: 230 });
+    for (const p of spots) p.y = y(p.v);
+    bend(spots);
+    const { rows } = rulesFor(values, 5);
+    const rules = rows.filter((v) => v > values[0] || model.range === 'all').map((v) => {
+      const i = spots.findIndex((p) => p.v >= v);
+      return { y: y(v), v, text: formatCount(v), i };
+    }).filter((r) => r.i >= 0 && r.v > 0);
+    return { w, h, base, spots, rules, marks: datesUnder(spots, x, 20, w - 20, 70), stops: spotStops(spots, model.count) };
+  }
+
+  // The canvas is the whole popup, but the buttons and figures on it aren't the chart.
+  point(x, y) {
+    if (y > 46 && y < this.plan.base + 4) super.point(x, y);
+    else this.look(null);
+  }
+
+  static paint(ctx, { w, h, base, spots, rules, marks }, palette, view) {
+    const here = onBend(spots, view.at);
+    const shape = () => {
+      ctx.beginPath();
+      ctx.moveTo(-2, h);
+      ctx.lineTo(-2, spots[0].y);
+      traceBend(ctx, spots);
+      ctx.lineTo(w + 2, spots.at(-1).y);
+      ctx.lineTo(w + 2, h);
+      ctx.closePath();
+    };
+    ctx.save();
+    const lift = view.built < 1 ? 1 - easeOut(view.built) : 0;
+    ctx.translate(0, lift * 60);
+    shape();
+    ctx.fillStyle = palette.stroke;
+    ctx.fill();
+    ctx.clip();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = palette.cut;
+    ctx.fillStyle = palette.onDeep;
+    ctx.font = `600 12px ${palette.numberFont}`;
+    ctx.textAlign = 'right';
+    for (const rule of rules) {
+      const y = Math.round(rule.y) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+      if (rule.y - spots.at(-1).y > 16) ctx.fillText(rule.text, w - 16, y + 15);
+    }
+    ctx.restore();
+    writeMarks(ctx, marks, base - 4, palette.mainFont, palette.onDeepSoft);
+    if (view.built === 1) {
+      spots.forEach((p, i) => { if (i && i < spots.length - 1) disc(ctx, p.x, p.y, 3.5, palette.ground, palette.stroke, 2.5); });
+      if (view.at < spots.length - 1.02) {
+        ctx.beginPath();
+        ctx.moveTo(here.x, here.y);
+        ctx.lineTo(here.x, base - 20);
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = palette.onDeep;
+        ctx.stroke();
+      }
+      ping(ctx, here.x, here.y, palette.stroke, view.arrived);
+      disc(ctx, here.x, here.y, 7, palette.ground, palette.stroke, 4);
+    }
+  }
+}
+
 const SCENES = {
+  curve: CurveScene, milestones: MilestonesScene, pace: PaceScene, versus: VersusScene, beads: BeadsScene, levels: LevelsScene,
   bloom: BloomScene, garden: GardenScene, arcade: ArcadeScene, city: CityScene, bamboo: BambooScene,
   hillside: HillsideScene, simple: SimpleScene, poster: PosterScene, journal: JournalScene, ticker: TickerScene
 };
 
 /* A whole card with its number, for saved pictures and the settings gallery */
 
-function paintCard(style, ctx, width, height, model, palette) {
+// `bare` leaves out the number, for the tiles in the style menu.
+function paintCard(style, ctx, width, height, model, palette, bare = false) {
   const Style = SCENES[style];
   const w = 380;
   const h = (w * height) / width;
@@ -1282,14 +1921,175 @@ function paintCard(style, ctx, width, height, model, palette) {
     write('citations', w / 2, 86, `italic ${small}`, palette.muted, 'center');
     place(20, 104, w - 40, h - 112);
   } else {
-    if (style === 'simple' || style === 'ticker') place(20, 112, w - 40, h - 126);
+    if (['Clean', 'Detailed'].includes(STYLES[style].kind)) place(20, 112, w - 40, h - 126);
     else if (style === 'arcade') place(0, 10, w, h - 10);
     else place(0, 0, w, h);
     if (style === 'arcade') write('CITATIONS', 18, 100, `700 11px ${palette.mainFont}`, palette.muted);
-    else {
-      number(58, 18, 66);
+    else if (!bare) {
+      number(style === 'milestones' ? 66 : 58, 18, 66, 'left', style === 'milestones' ? 400 : 700);
       write('citations', 20, 88, small, palette.muted);
     }
   }
   ctx.restore();
+}
+
+/* Tiles for the style menu: each style in 78 × 60, always climbing the same way, so you know it at
+   a glance whatever your own history looks like. Charts are drawn for this size, pictures are cropped. */
+
+const MINI = { w: 78, h: 60 };
+const MINI_CLIMB = [0, 0.05, 0.13, 0.28, 0.42, 0.66, 0.8, 1];
+const miniLine = (left, right, top, bottom, climb = MINI_CLIMB) =>
+  bend(climb.map((share, i) => ({ x: left + (i / (climb.length - 1)) * (right - left), y: bottom - share * (bottom - top) })));
+
+const MINI_CHARTS = {
+  curve(p, { rule, line }) {
+    for (const y of [15, 31, 47]) rule(p.rule, 9, y, 69);
+    const spots = miniLine(11, 66, 12, 47);
+    line(spots, p.stroke, 1.75);
+    for (const s of spots.slice(0, -1)) disc(this, s.x, s.y, 2.1, p.ground, p.stroke, 1.3);
+    disc(this, spots.at(-1).x, spots.at(-1).y, 3.2, p.stroke);
+  },
+  milestones(p, { rule, line }) {
+    const spots = miniLine(8, 60, 18, 50);
+    line(spots, p.stroke, 1.2);
+    for (const i of [3, 5]) {
+      disc(this, spots[i].x, spots[i].y, 2.4, p.stroke);
+      rule(p.ink, spots[i].x - 14, spots[i].y - 2, spots[i].x - 5, 2);
+      rule(p.muted, spots[i].x - 24, spots[i].y - 2, spots[i].x - 16, 1);
+    }
+    disc(this, spots.at(-1).x, spots.at(-1).y, 3, p.stroke);
+    disc(this, 69, 11, 2.2, null, p.stroke, 1.2);
+  },
+  beads(p, { line }) {
+    const spots = miniLine(9, 66, 15, 46);
+    line(spots, p.string, 1.2);
+    spots.forEach((s, i) => disc(this, s.x, s.y, [1.8, 2.4, 3, 4.6, 3.6, 5.4, 4, 5.6][i], i < 7 ? p.bead : p.stroke));
+  },
+  simple(p, { line, under }) {
+    const spots = miniLine(8, 67, 13, 46);
+    under(spots, p.wash, 52);
+    line(spots, p.stroke, 2.4);
+    disc(this, 67, 13, 3.4, p.stroke, p.ground, 1.5);
+  },
+  pace(p, { line }) {
+    const spots = miniLine(9, 68, 9, 27);
+    line(spots, p.ink, 1.5);
+    disc(this, 68, 9, 2.6, p.stroke);
+    [4, 6, 9, 8, 13, 11, 16, 19].forEach((tall, i) => {
+      const x = 9 + i * 7.6;
+      this.fillStyle = p.pale;
+      this.fillRect(x, 53 - Math.min(tall, 9), 5.8, Math.min(tall, 9));
+      this.fillStyle = p.stroke;
+      if (tall > 9) this.fillRect(x, 53 - tall, 5.8, tall - 9);
+    });
+  },
+  versus(p, { rule, line }) {
+    rule(p.floor, 8, 50, 70);
+    const mine = miniLine(9, 64, 11, 50, [0, 0.18, 0.3, 0.52, 0.68, 0.84, 1]);
+    const theirs = miniLine(9, 64, 28, 50, [0, 0.14, 0.36, 0.5, 0.74, 0.9, 1]);
+    this.beginPath();
+    traceBend(this, mine);
+    for (const s of [...theirs].reverse()) this.lineTo(s.x, s.y);
+    this.fillStyle = p.wash;
+    this.fill();
+    line(theirs, p.past, 1.4);
+    line(mine, p.stroke, 2.4);
+    disc(this, 64, 28, 2.2, p.past);
+    disc(this, 64, 11, 3.4, p.stroke);
+  },
+  journal(p, { rule, line }) {
+    this.lineWidth = 0.9;
+    this.strokeStyle = p.ink;
+    this.strokeRect(14.5, 8.5, 51, 33);
+    for (const y of [17, 25, 33]) rule(p.ink, 14.5, y, 17.5, 0.9);
+    line(miniLine(15, 54, 15, 40), p.stroke, 1.5);
+    this.setLineDash([2, 2]);
+    line(miniLine(54, 65, 10, 15, [0, 1]), p.stroke, 1.2);
+    this.setLineDash([]);
+    rule(p.ink, 20, 50, 34, 1.6);
+    rule(p.muted, 36, 50, 60, 1);
+  },
+  ticker(p, { rule, line, under }) {
+    this.setLineDash([1.5, 2]);
+    for (const y of [18, 31, 44]) rule(p.grid, 0, y, 60);
+    this.setLineDash([]);
+    const spots = miniLine(0, 58, 15, 47, [0, 0.12, 0.08, 0.3, 0.42, 0.36, 0.7, 0.82, 1]);
+    const haze = this.createLinearGradient(0, 12, 0, 56);
+    haze.addColorStop(0, p.haze);
+    haze.addColorStop(1, p.hazeEnd);
+    under(spots, haze, 56);
+    line(spots, p.stroke, 1.6);
+    this.fillStyle = p.stroke;
+    this.fillRect(61, 11, 17, 8);
+  },
+  levels(p, { line, under }) {
+    const spots = miniLine(0, 68, 11, 48);
+    under([...spots, { x: 79, y: 11, m: 0 }], p.stroke, 61);
+    this.save();
+    this.clip();
+    for (const y of [24, 36]) { this.fillStyle = p.cut; this.fillRect(0, y, 78, 1); }
+    this.restore();
+    for (const s of spots.slice(1, -1)) disc(this, s.x, s.y, 1.8, p.ground, p.stroke, 1.2);
+    disc(this, 68, 11, 3.4, p.ground, p.stroke, 2);
+  },
+  poster(p) {
+    // Each number as wide as its share of the last, all on one left edge.
+    for (const [text, size, y, color] of [['338', 10.5, 14, p.row(0.4)], ['723', 19, 29.5, p.row(0.8)], ['1,284', 28, 52, p.now]]) {
+      this.font = `900 ${size}px ${p.numberFont}`;
+      this.letterSpacing = `${-0.05 * size}px`;
+      this.fillStyle = color;
+      this.fillText(text, 6, y, 68);
+    }
+    this.letterSpacing = '0px';
+  }
+};
+// The most telling part of a whole card: left, top and width, on a card 380 wide.
+const MINI_CROPS = { bloom: [52, 8, 276], arcade: [176, 96, 204], garden: [128, 14, 252], city: [128, 20, 252], bamboo: [128, 8, 252], hillside: [128, 40, 252] };
+const miniStory = () => Array.from({ length: 900 }, (_, i) => ({ t: Date.now() - (899 - i) * DAY_MS, v: Math.round(1240 * ((i + 40) / 939) ** 2 + 6 * Math.sin(i)) }));
+
+function paintMini(style, canvas, palette) {
+  const sharp = Math.max(2, devicePixelRatio || 1);
+  canvas.width = MINI.w * sharp;
+  canvas.height = MINI.h * sharp;
+  const ctx = canvas.getContext('2d');
+  if (MINI_CROPS[style]) {
+    const [left, top, wide] = MINI_CROPS[style];
+    const zoom = canvas.width / wide;
+    const card = document.createElement('canvas');
+    card.width = Math.round(380 * zoom);
+    card.height = Math.round(400 * zoom);
+    paintCard(style, card.getContext('2d'), card.width, card.height, { points: miniStory(), count: 1284, range: 'all' }, palette, true);
+    ctx.drawImage(card, -left * zoom, -top * zoom);
+    return;
+  }
+  ctx.scale(sharp, sharp);
+  ctx.fillStyle = palette.ground;
+  ctx.fillRect(0, 0, MINI.w, MINI.h);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  MINI_CHARTS[style].call(ctx, palette, {
+    line(spots, color, width) {
+      ctx.beginPath();
+      traceBend(ctx, spots);
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+    },
+    under(spots, color, floor) {
+      ctx.beginPath();
+      traceBend(ctx, spots);
+      ctx.lineTo(spots.at(-1).x, floor);
+      ctx.lineTo(spots[0].x, floor);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+    },
+    rule(color, from, y, to, width = 1) {
+      ctx.beginPath();
+      ctx.moveTo(from, y);
+      ctx.lineTo(to, y);
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+    }
+  });
 }

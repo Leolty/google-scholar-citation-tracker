@@ -15,7 +15,12 @@
 
   function makeDemo() {
     // The color each style hangs in, until a visitor picks another.
-    const colors = { garden: 'amber', bloom: 'amethyst', arcade: 'azure', city: 'amber', bamboo: 'amber', hillside: 'amber', simple: 'emerald', poster: 'ruby', journal: 'indigo', ticker: 'amber' };
+    const colors = {
+      curve: 'azure', milestones: 'coral', beads: 'ruby', simple: 'emerald',
+      pace: 'emerald', versus: 'amethyst', journal: 'indigo', ticker: 'amber',
+      levels: 'indigo', bloom: 'amethyst', arcade: 'azure', poster: 'ruby',
+      garden: 'amber', city: 'amber', bamboo: 'amber', hillside: 'amber'
+    };
     const store = { popupStyle: 'garden', theme: colors.garden };
     localStorage.setItem('appearance', JSON.stringify(store)); // every visit starts here
     const listeners = [];

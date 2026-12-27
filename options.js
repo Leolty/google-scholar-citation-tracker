@@ -108,7 +108,25 @@ async function loadSample() {
   paintStyles();
 }
 
-for (const [name, { name: title, note }] of Object.entries(STYLES)) {
+const groups = Object.fromEntries(Object.entries(KINDS).map(([kind, about]) => {
+  const row = document.createElement('div');
+  row.className = 'kind';
+  const heading = document.createElement('h3');
+  heading.textContent = kind;
+  const text = document.createElement('p');
+  text.textContent = about;
+  const label = document.createElement('div');
+  label.append(heading, text);
+  const four = document.createElement('div');
+  four.className = 'four';
+  four.setAttribute('role', 'group');
+  four.setAttribute('aria-label', `${kind} styles`);
+  row.append(label, four);
+  $('styles').append(row);
+  return [kind, four];
+}));
+
+const cards = Object.entries(STYLES).map(([name, { name: title, note, kind }]) => {
   const button = document.createElement('button');
   button.dataset.style = name;
   const canvas = document.createElement('canvas');
@@ -120,8 +138,9 @@ for (const [name, { name: title, note }] of Object.entries(STYLES)) {
   text.textContent = note;
   button.append(canvas, label, text);
   button.addEventListener('click', () => setStored({ popupStyle: name }));
-  $('styles').append(button);
-}
+  groups[kind].append(button);
+  return button;
+});
 
 // One card a frame, round and round until all are up to date, so the sliders never stutter.
 let unpainted = 0;
@@ -129,17 +148,16 @@ let nextCard = 0;
 
 function paintStyles() {
   if (!sample) return;
-  const cards = $('styles').children;
   for (const card of cards) card.setAttribute('aria-pressed', String(card.dataset.style === appearance.style));
   if (!unpainted) requestAnimationFrame(paintNext);
   unpainted = cards.length;
 }
 
 function paintNext() {
-  const card = $('styles').children[nextCard];
+  const card = cards[nextCard];
   const { style } = card.dataset;
   paintCard(style, card.firstElementChild.getContext('2d'), PREVIEW.w, PREVIEW.h, sample, lookFor(style));
-  nextCard = (nextCard + 1) % $('styles').children.length;
+  nextCard = (nextCard + 1) % cards.length;
   unpainted--;
   if (unpainted) requestAnimationFrame(paintNext);
 }

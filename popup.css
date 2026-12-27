@@ -4,6 +4,19 @@ header { position: relative; z-index: 1; display: flex; align-items: center; mar
 header button { border-color: transparent; background: none; color: var(--muted); }
 header button:hover { background: var(--raised); color: var(--ink); }
 header .icon { width: 34px; }
+
+/* Four rows of four */
+#styleMenu { inset: 46px auto auto 50%; translate: -50% 0; width: 360px; margin: 0; padding: 10px 12px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--ground); color: var(--ink); box-shadow: 0 12px 36px rgb(0 0 0 / 0.26); }
+#styleMenu:popover-open { display: grid; gap: 9px; }
+body:has(#styleMenu:popover-open) { min-height: 510px; } /* Simple is shorter than the menu */
+#styleMenu div { display: grid; grid-template-columns: repeat(4, 78px); justify-content: space-between; row-gap: 5px; }
+#styleMenu p { grid-column: 1 / -1; color: var(--muted); font-size: 12px; line-height: 16px; letter-spacing: 0; }
+#styleMenu button { flex-direction: column; gap: 4px; min-height: 0; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--ink); font-size: 12px; line-height: 15px; font-weight: 400; letter-spacing: 0; }
+#styleMenu canvas { display: block; width: 78px; height: 60px; border-radius: 9px; box-shadow: 0 0 0 1px var(--line); }
+#styleMenu button:hover canvas { box-shadow: 0 0 0 2px var(--muted); }
+#styleMenu button[aria-pressed=true] { font-weight: 700; }
+#styleMenu button[aria-pressed=true] canvas { box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--ink); }
+
 #refresh { margin-right: auto; padding: 0 10px 0 8px; font-weight: 400; white-space: nowrap; }
 
 /* One set of parts; each style arranges them its own way. Line heights of the number are
@@ -119,6 +132,61 @@ header .icon { width: 34px; }
 [data-style=ticker] #ranges small.down { color: var(--down); }
 [data-style=ticker] #ranges button[aria-pressed=true] small { color: inherit; }
 #ranges small { display: none; }
+
+/* Curve */
+[data-style=curve] #readout { margin-top: 6px; }
+[data-style=curve] #count { font-weight: 600; font-size: 48px; line-height: 50px; }
+[data-style=curve] #scene { height: 286px; margin: 20px 0 14px; }
+[data-style=curve] #facts { margin-bottom: 12px; }
+[data-style=curve] #facts strong { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+
+/* Milestones: the words of a magazine page */
+[data-style=milestones] #readout { margin-top: 4px; }
+[data-style=milestones] #count { font-size: 78px; line-height: 78px; font-weight: 400; letter-spacing: -0.03em; }
+[data-style=milestones] #caption { font-style: italic; font-size: 16px; }
+[data-style=milestones] #scene { height: 312px; margin: 14px 0 12px; }
+[data-style=milestones] #facts { margin-bottom: 10px; font-size: 15px; }
+[data-style=milestones] #facts strong { display: inline; font-size: 15px; font-weight: 600; letter-spacing: 0; }
+[data-style=milestones] #facts span { font-style: italic; }
+[data-style=milestones] #next { display: none; }
+[data-style=milestones] #ranges { margin: 0; gap: 18px; }
+[data-style=milestones] #ranges button { flex: none; font-size: 15px; border-radius: 0; font-weight: 400; }
+[data-style=milestones] #ranges button[aria-pressed=true] { background: none; color: var(--ink); box-shadow: inset 0 -1.5px var(--ink); }
+
+/* Pace */
+[data-style=pace] #view { grid-template-areas: "read" "facts" "scene" "ranges"; }
+[data-style=pace] #readout { margin-top: 4px; }
+[data-style=pace] #count { font-size: 44px; line-height: 48px; }
+[data-style=pace] #facts { margin-top: 10px; }
+[data-style=pace] #facts strong { font-size: 17px; }
+[data-style=pace] #scene { height: 330px; margin: 16px 0 10px; }
+
+/* Versus */
+[data-style=versus] #view { grid-template-areas: "read" "scene" "facts" "ranges"; }
+[data-style=versus] #count { font-size: 64px; line-height: 64px; letter-spacing: -0.02em; }
+[data-style=versus] #caption { font-size: 15px; }
+[data-style=versus] #scene { height: 284px; margin: 16px 0 14px; }
+[data-style=versus] #facts { margin-bottom: 12px; }
+[data-style=versus] #facts strong { letter-spacing: 0; }
+
+/* Beads */
+[data-style=beads] #readout { display: grid; justify-items: center; margin-top: 6px; text-align: center; }
+[data-style=beads] #count { font-size: 60px; line-height: 62px; }
+[data-style=beads] #scene { height: 290px; margin: 4px 0 12px; }
+[data-style=beads] #facts { margin-bottom: 12px; }
+[data-style=beads] #facts strong { font-size: 20px; }
+[data-style=beads] #ranges button { border-radius: 99px; }
+
+/* Levels: the shape runs on under the figures */
+[data-style=levels] body { position: relative; height: 590px; display: flex; flex-direction: column; }
+[data-style=levels] #view { flex: 1; grid-template-areas: "read" "." "facts" "ranges"; grid-template-rows: auto 1fr; }
+[data-style=levels] #scene { position: absolute; inset: 0; }
+[data-style=levels] :is(#readout, #facts, #ranges) { position: relative; z-index: 1; }
+[data-style=levels] #count { font-size: 72px; line-height: 72px; letter-spacing: -0.045em; }
+[data-style=levels] #facts { padding: 0 2px 10px; color: var(--onDeep); pointer-events: none; }
+[data-style=levels] :is(#facts span, #ranges button) { color: var(--onDeepSoft); }
+[data-style=levels] #ranges button { border-radius: 0; }
+[data-style=levels] #ranges button[aria-pressed=true] { background: var(--onDeep); color: var(--deep); }
 
 /* Setup and the wait for a first count */
 [data-empty] #view { flex: none; }

@@ -263,7 +263,14 @@ async function initialize() {
 }
 
 // Listen for installation/update events
-chrome.runtime.onInstalled.addListener(initialize);
+chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion = '' }) => {
+  // 3.6 starts new installs on Curve. If you never chose a style before that, keep the one you've been seeing.
+  if (reason === 'update' && /^3\.[0-5]\./.test(previousVersion)) {
+    const { popupStyle } = await chrome.storage.local.get('popupStyle');
+    if (!popupStyle) await chrome.storage.local.set({ popupStyle: 'bloom' });
+  }
+  initialize();
+});
 
 // Listen for browser startup
 chrome.runtime.onStartup.addListener(initialize);

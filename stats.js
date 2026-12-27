@@ -35,14 +35,35 @@ const rangeStart = (points, range, now = Date.now()) => (range === 'all' ? point
 
 // Cuts a range into at most this many equal stretches of whole days, ending today.
 // Leaves out the ones before tracking began: [{ start, end, from, to, gain }]
-function splitInto(points, range, most, now = Date.now()) {
+// neat: lengths in days to prefer, shortest first
+function splitInto(points, range, most, now = Date.now(), neat = [1]) {
   const days = Math.round((startOfDay(now, 1) - startOfDay(rangeStart(points, range, now))) / DAY_MS);
-  const step = Math.ceil(days / most);
+  const step = neat.find((n) => n * most >= days) ?? Math.ceil(days / most);
   return Array.from({ length: Math.ceil(days / step) }, (_, i) => {
     const start = startOfDay(now, 1 - Math.min(days, (i + 1) * step));
     const end = startOfDay(now, 1 - i * step);
     return { start, end, ...gainIn(points, start, end) };
   }).filter((s) => s.end > points[0].t).reverse();
+}
+
+// The total at natural moments across a range: every day, every week, the first of a month.
+// About `most` of them at the most, always with the start and today: [{ t, v }]
+function momentsOf(points, range, most, now = Date.now()) {
+  const opened = rangeStart(points, range, now);
+  const from = Math.max(opened - (range === 'all' ? 0 : 1), points[0].t);
+  const end = startOfDay(now, 1) - 1;
+  const days = (end - from) / DAY_MS;
+  const step = [1, 2, 3, 7, 14].find((s) => days / s <= most);
+  const months = [1, 2, 3, 6, 12, 24, 60].find((m) => days / (m * 30.44) <= most * 1.35) ?? 120;
+  const cuts = [];
+  if (step) {
+    for (let n = step, t; (t = startOfDay(now, 1 - n) - 1) > from; n += step) cuts.unshift(t);
+  } else {
+    const first = new Date(from).getFullYear() * 12 + new Date(from).getMonth() + 1; // counted from year 0
+    for (let m = Math.ceil(first / months) * months, t; (t = new Date(Math.floor(m / 12), m % 12).getTime()) < end; m += months) cuts.push(t);
+  }
+  const room = 0.45 * (step ?? months * 30.44) * DAY_MS; // nothing crowds the two ends
+  return [from, ...cuts.filter((t) => t - from > room && end - t > room)].map((t) => ({ t, v: countAt(points, t) })).concat({ t: end, v: points.at(-1).v });
 }
 
 // How this range compares with what came before it.
@@ -60,7 +81,7 @@ function trendOf(points, range, now = Date.now()) {
   return { before, steady: Math.abs(gain - before) <= 0.05 * Math.abs(before) };
 }
 
-// The next round number worth waiting for: 3,000 after 2,647, or 150 after 120.
+// The next round number worth waiting for: 1,500 after 1,284, or 150 after 120.
 function nextMilestone(count) {
   if (count < 10) return 10;
   const step = 10 ** Math.floor(Math.log10(count)) / 2;

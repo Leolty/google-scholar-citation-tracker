@@ -20,7 +20,7 @@ body.sheet {
 .wrap { max-width: 860px; margin: 0 auto; padding: 0 24px; }
 .page { padding-block: 28px 72px; }
 .band { overflow: hidden; background: var(--ground); color: var(--ink); }
-[data-style=simple] .band, [data-style=journal] .band { border-bottom: 1px solid var(--rule); }
+:is([data-style=curve], [data-style=milestones], [data-style=pace], [data-style=versus], [data-style=levels], [data-style=simple], [data-style=journal]) .band { border-bottom: 1px solid var(--rule); }
 .band header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 28px 0 24px; }
 .band nav { display: flex; gap: 4px; margin-right: -12px; }
 .band nav a { padding: 7px 14px; border-radius: 9px; color: var(--muted); font-weight: 500; text-decoration: none; }
@@ -65,7 +65,12 @@ dialog .field { justify-items: stretch; }
 .field input[type=text] { width: 100%; }
 .field small { color: var(--quiet); font-size: 13px; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-#styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 18px 14px; }
+#styleSection { display: block; }
+#styles { display: grid; gap: 30px; margin-top: 18px; }
+#styles .kind { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 12px 32px; }
+#styles h3 { margin: 0; font-size: 15px; font-weight: 500; }
+#styles p { max-width: 150px; color: var(--quiet); font-size: 13px; text-wrap: balance; }
+#styles .four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 14px; }
 #styles button { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 0; padding: 0; border: 0; background: none; text-align: left; font-weight: 400; }
 #styles canvas { width: 100%; aspect-ratio: 440 / 460; margin-bottom: 8px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--rule), 0 0 0 1px var(--rule); }
 #styles button:hover canvas { box-shadow: 0 0 0 2px var(--quiet); }
@@ -85,6 +90,8 @@ dialog .field { justify-items: stretch; }
 @media (max-width: 620px) {
   .wrap { padding-inline: 16px; }
   .band .chart { height: 220px; }
-  section { grid-template-columns: minmax(0, 1fr); }
+  section, #styles .kind { grid-template-columns: minmax(0, 1fr); }
+  #styles p { max-width: none; }
+  #styles .four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   th:nth-child(2), td:nth-child(2) { display: none; }
 }

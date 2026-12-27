@@ -101,7 +101,11 @@ const MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
 const STYLE_FONTS = {
   journal: "Charter, 'Bitstream Charter', Cambria, Georgia, serif",
   arcade: MONO,
-  ticker: MONO
+  ticker: MONO,
+  milestones: "'Iowan Old Style', 'Palatino Linotype', Palatino, Constantia, Georgia, serif",
+  versus: "'DIN Alternate', Bahnschrift, 'Helvetica Neue', Arial, sans-serif",
+  beads: "'Avenir Next', 'Century Gothic', 'Segoe UI', sans-serif",
+  levels: "'Helvetica Neue', Helvetica, Arial, sans-serif"
 };
 let appearance;
 

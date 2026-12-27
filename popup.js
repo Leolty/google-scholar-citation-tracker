@@ -7,7 +7,6 @@ let range = '10';
 let scene = null;
 let sceneStyle = '';
 let lastUpdated = 0;
-let naming = 0;
 
 /* The number and the line under it */
 
@@ -78,15 +77,41 @@ function drawScene(options) {
   if (model) scene.update(model, currentPalette(), options);
 }
 
-async function nextStyle() {
-  const names = Object.keys(STYLES);
-  const popupStyle = names[(names.indexOf(sceneStyle) + 1) % names.length];
-  await setStored({ popupStyle });
-  // Say its name for a moment.
-  if ($('refresh').disabled) return;
-  $('updated').textContent = STYLES[popupStyle].name;
-  clearTimeout(naming);
-  naming = setTimeout(() => { if (!$('refresh').disabled) showUpdated(); }, 1500);
+// Built when first opened, so it costs nothing until then. The pictures follow your colours, one a frame.
+let tileLook = '';
+
+function openStyleMenu() {
+  const menu = $('styleMenu');
+  if (!menu.childElementCount) {
+    for (const kind of Object.keys(KINDS)) {
+      const group = document.createElement('div');
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-label', kind);
+      const heading = document.createElement('p');
+      heading.textContent = kind;
+      group.append(heading, ...Object.keys(STYLES).filter((style) => STYLES[style].kind === kind).map((style) => {
+        const button = document.createElement('button');
+        button.dataset.pick = style;
+        button.title = STYLES[style].note;
+        button.append(document.createElement('canvas'), STYLES[style].name);
+        return button;
+      }));
+      menu.append(group);
+    }
+  }
+  const buttons = [...menu.querySelectorAll('button')];
+  for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.pick === sceneStyle));
+  const look = JSON.stringify([appearance.tuning, darkMode.matches]);
+  if (look === tileLook) return;
+  tileLook = look;
+  const next = (i) => {
+    if (look !== tileLook || !buttons[i]) return;
+    const style = buttons[i].dataset.pick;
+    paintMini(style, buttons[i].firstElementChild, lookFor(style));
+    // Charts are quick enough to draw together.
+    if (MINI_CHARTS[style]) next(i + 1); else requestAnimationFrame(() => next(i + 1));
+  };
+  next(0);
 }
 
 function showUpdated() {
@@ -286,7 +311,13 @@ document.fonts.addEventListener('loadingdone', () => {
   drawScene();
 });
 $('refresh').addEventListener('click', refresh);
-$('style').addEventListener('click', nextStyle);
+$('styleMenu').addEventListener('beforetoggle', ({ newState }) => { if (newState === 'open') openStyleMenu(); });
+$('styleMenu').addEventListener('click', ({ target }) => {
+  const popupStyle = target.closest('button')?.dataset.pick;
+  if (!popupStyle) return;
+  setStored({ popupStyle });
+  $('styleMenu').hidePopover();
+});
 $('save').addEventListener('click', savePicture);
 $('settings').addEventListener('click', () => chrome.runtime.openOptionsPage());
 $('history').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('history.html') }));
