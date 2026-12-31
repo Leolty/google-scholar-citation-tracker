@@ -140,4 +140,4 @@ They are all drawn in code, on a canvas, with no image files and no libraries. T
 
 ## Credits
 
-Designed and written by Claude Opus 5.6, directed by [Leolty](https://github.com/Leolty). [MIT License](LICENSE). Not made or endorsed by Google.
+Designed and written by [Claude Opus 5.6](https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6), directed by [Leolty](https://github.com/Leolty). [MIT License](LICENSE). Not made or endorsed by Google.
