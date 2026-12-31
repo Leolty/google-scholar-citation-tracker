@@ -19,7 +19,7 @@
   <a href="https://github.com/Leolty/google-scholar-citation-tracker/releases/latest"><img src="https://img.shields.io/github/v/release/Leolty/google-scholar-citation-tracker?label=release&style=flat-square&labelColor=141413&color=6f6d66" alt="Latest release"></a>
   <a href="https://github.com/Leolty/google-scholar-citation-tracker/actions/workflows/main.yml"><img src="https://img.shields.io/github/actions/workflow/status/Leolty/google-scholar-citation-tracker/main.yml?branch=main&label=tests&style=flat-square&labelColor=141413" alt="Tests"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Leolty/google-scholar-citation-tracker?style=flat-square&labelColor=141413&color=6f6d66" alt="MIT License"></a>
-  <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/built_by-Claude_Code_%C2%B7_Opus_5.6-6f6d66?style=flat-square&labelColor=141413&logo=claude&logoColor=white" alt="Built by Claude Code, Opus 5.6"></a>
+  <img src="https://img.shields.io/badge/built_by-Claude_Opus_5.6-6f6d66?style=flat-square&labelColor=141413" alt="Built by Claude Opus 5.6">
 </p>
 
 ## Sixteen styles
@@ -140,4 +140,4 @@ They are all drawn in code, on a canvas, with no image files and no libraries. T
 
 ## Credits
 
-Designed and written by [Claude Code](https://claude.com/claude-code) (Opus 5.6), directed by [Leolty](https://github.com/Leolty). [MIT License](LICENSE). Not made or endorsed by Google.
+Designed and written by Claude Opus 5.6, directed by [Leolty](https://github.com/Leolty). [MIT License](LICENSE). Not made or endorsed by Google.
